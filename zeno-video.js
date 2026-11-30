@@ -1,16 +1,13 @@
 /**
- * ZENO-VIDEO.JS - Real 3D Model Cinema Engine (Three.js) + Neural Human TTS Voices
- * 1. Full 3D Models & Environments (powered by Three.js r128 WebGLRenderer):
- *    - Articulated 3D Human Models (Male, Female with 3D flowing hair & dress, Child with smaller proportions)
- *      featuring 3D joint pivots (walking legs, swinging arms, arguing/crying poses), 3D props (suitcase,
- *      glowing cash, gold bag, sword), animated 3D tears, and an articulated 3D lower jaw + teeth that
- *      opens and closes in real time with the Neural Human TTS voice!
- *    - Articulated 3D Robot, 3D Monster, 3D Car/Rocket, and 3D Animal models.
- *    - Full 3D Environments: Furnished 3D Living Room (walls, window, sofa, swinging 3D exit door, hardwood floor),
- *      3D Golden/Night City with illuminated skyscrapers & streetlamps, 3D Forest, 3D Beach, 3D Desert, 3D Space.
- *    - Dynamic 3D Perspective Camera with smooth cinematic dolly & pan.
- * 2. Duration Selector: 10s (3 Scenes), 20s (6 Scenes), 30s (9 Scenes) with zero empty seconds.
- * 3. Preserves the global UI emoji-to-custom-logo replacer.
+ * ZENO-VIDEO.JS - 3D Character Cinema Engine with Character-Bound Human TTS Voices
+ * 1. Binds Human TTS Voices (`Male`, `Female`, `Child`) directly to each 3D character:
+ *    - Characters speak sequentially in natural turn-taking order (`playActDialogueSequence`).
+ *    - Real-time 3D Lip-Sync locks onto `activeSpeakerState.speakerId` so ONLY the character whose
+ *      human voice is currently playing moves their 3D jaw, mouth, and lips!
+ *    - Non-speaking characters keep their mouths closed and turn their 3D heads to look at the speaker,
+ *      while a subtle 3D voice aura ring highlights the active speaker.
+ * 2. Includes optional per-character Voice Override controls right inside the Video Studio panel.
+ * 3. Supports 10s (3 Scenes), 20s (6 Scenes), and 30s (9 Scenes) durations + Three.js 3D models.
  */
 (function () {
     const ZenoVideo = {
@@ -21,6 +18,13 @@
         aspectRatio: '16:9',
         selectedDuration: 10,
         threeReady: false,
+
+        // Optional manual voice assignment per character slot ('auto' | 'male' | 'female' | 'child')
+        voiceSlotOverrides: {
+            e1: 'auto',
+            e2: 'auto',
+            e3: 'auto'
+        },
 
         init() {
             window.ZenoVideo = this;
@@ -150,7 +154,7 @@
         },
 
         // =========================================================================
-        // 1. TOP "GENERATE VIDEO" BUTTON & 3D STUDIO PANEL
+        // 1. TOP "GENERATE VIDEO" BUTTON & 3D CHARACTER VOICE STUDIO PANEL
         // =========================================================================
         injectTopGenerateVideoButton() {
             const topPreviewBtn = document.getElementById('topPreviewBtn');
@@ -180,10 +184,10 @@
                         </span>
                         <div>
                             <div class="flex items-center gap-2">
-                                <span class="text-xs font-extrabold text-white">3D Model Cinema & Neural Voice Studio</span>
-                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold">3D Models + Human TTS</span>
+                                <span class="text-xs font-extrabold text-white">3D Character Human-Voice Studio</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold">1-to-1 Voice Sync</span>
                             </div>
-                            <p class="text-[10px] text-gray-300">Real 3D articulated models with human TTS voices (Male, Female & Child)</p>
+                            <p class="text-[10px] text-gray-300">Each 3D character uses their own Human TTS voice & moves their mouth when speaking</p>
                         </div>
                     </div>
                     <button onclick="window.ZenoVideo.toggleVideoMode(false)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-red-600 text-gray-200 hover:text-white flex items-center justify-center transition">
@@ -191,6 +195,38 @@
                     </button>
                 </div>
 
+                <!-- Per-Character Voice Assignment Bar -->
+                <div class="grid grid-cols-3 gap-1.5 bg-black/40 p-2 rounded-xl border border-white/10">
+                    <div>
+                        <label class="text-[9px] font-bold text-blue-300 block mb-0.5">Character 1 Voice:</label>
+                        <select onchange="window.ZenoVideo.setCharacterVoiceOverride('e1', this.value)" class="w-full bg-zinc-900 border border-white/15 rounded-lg px-1.5 py-1 text-[10px] text-white">
+                            <option value="auto">Auto (AI Match)</option>
+                            <option value="male">Male Human</option>
+                            <option value="female">Female Human</option>
+                            <option value="child">Child Human</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-rose-300 block mb-0.5">Character 2 Voice:</label>
+                        <select onchange="window.ZenoVideo.setCharacterVoiceOverride('e2', this.value)" class="w-full bg-zinc-900 border border-white/15 rounded-lg px-1.5 py-1 text-[10px] text-white">
+                            <option value="auto">Auto (AI Match)</option>
+                            <option value="female">Female Human</option>
+                            <option value="male">Male Human</option>
+                            <option value="child">Child Human</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-amber-300 block mb-0.5">Character 3 Voice:</label>
+                        <select onchange="window.ZenoVideo.setCharacterVoiceOverride('e3', this.value)" class="w-full bg-zinc-900 border border-white/15 rounded-lg px-1.5 py-1 text-[10px] text-white">
+                            <option value="auto">Auto (AI Match)</option>
+                            <option value="child">Child Human</option>
+                            <option value="female">Female Human</option>
+                            <option value="male">Male Human</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Duration (10s / 20s / 30s), Aspect Ratio & Render Button -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     <div class="flex items-center gap-1.5">
                         <div class="flex items-center bg-black/60 p-0.5 rounded-lg border border-emerald-500/35">
@@ -215,6 +251,10 @@
             if (window.ZenoSounds && typeof window.ZenoSounds.injectSoundPreviewBar === 'function') {
                 window.ZenoSounds.injectSoundPreviewBar();
             }
+        },
+
+        setCharacterVoiceOverride(slotId, voiceRole) {
+            this.voiceSlotOverrides[slotId] = voiceRole;
         },
 
         setDuration(seconds) {
@@ -251,7 +291,7 @@
                 panel?.classList.remove('hidden');
                 if (window.ZenoSounds) window.ZenoSounds.injectSoundPreviewBar();
                 if (chatInput) {
-                    chatInput.placeholder = `Describe your ${this.selectedDuration}s 3D story (characters, actions, voices)...`;
+                    chatInput.placeholder = `Describe your ${this.selectedDuration}s 3D story (who speaks, actions, emotions)...`;
                     chatInput.focus();
                 }
                 topBtn?.classList.add('ring-2', 'ring-fuchsia-300');
@@ -314,7 +354,7 @@
 
             document.getElementById('heroPrompt')?.classList.add('hidden');
             if (typeof window.appendMessage === 'function') {
-                window.appendMessage('user', `[${durationSec}s 3D Model Video] ${userPrompt}`);
+                window.appendMessage('user', `[${durationSec}s 3D Human-Voice Video] ${userPrompt}`);
             }
 
             const feed = document.getElementById('chatFeed');
@@ -332,8 +372,8 @@
                                 <i class="fa-solid fa-cube fa-spin text-xs"></i>
                             </div>
                             <div>
-                                <p id="${cardId}_phase" class="text-xs md:text-sm font-extrabold text-white">Step 1/3: Building 3D Scene & Human Voices...</p>
-                                <p id="${cardId}_detail" class="text-[11px] text-fuchsia-300">Loading 3D models, lighting & Neural TTS voices...</p>
+                                <p id="${cardId}_phase" class="text-xs md:text-sm font-extrabold text-white">Step 1/3: Assigning Human Voices to 3D Characters...</p>
+                                <p id="${cardId}_detail" class="text-[11px] text-fuchsia-300">Directing ${actCount} scenes & binding character voices...</p>
                             </div>
                         </div>
                         <div class="text-right shrink-0">
@@ -350,7 +390,7 @@
                         <canvas id="${cardId}_stageCanvas" class="w-full max-h-80 object-contain mx-auto block bg-black"></canvas>
                         <div class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/75 border border-white/15 text-[10px] font-bold text-emerald-300 flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-                            <span id="${cardId}_actBadge">3D WEBGL RENDER + NEURAL VOICE</span>
+                            <span id="${cardId}_actBadge">3D CHARACTER LIP-SYNC + VOICE</span>
                         </div>
                     </div>
                 </div>
@@ -379,10 +419,10 @@
             try {
                 await this.ensureThreeJsLoaded();
 
-                updateProgress(10, `Step 1/3: Directing ${durationSec}s 3D Story (${actCount} Scenes)...`, "Assigning 3D models & Male, Female, Child TTS voices...");
+                updateProgress(10, `Step 1/3: Directing ${durationSec}s 3D Story (${actCount} Scenes)...`, "Binding Male, Female & Child voices to characters...");
                 const script = await this.generateFullDurationScript(userPrompt, durationSec, actCount);
 
-                updateProgress(20, "Step 2/3: Synthesizing Natural Human TTS Voices...", "Generating studio-grade human speech audio...");
+                updateProgress(20, "Step 2/3: Generating Human TTS Audio for Each Character...", "Synthesizing natural human voices...");
                 const stageCanvas = document.getElementById(`${cardId}_stageCanvas`);
 
                 const { blob, extension } = await this.renderAndRecord3DVideo(
@@ -391,15 +431,18 @@
                     durationSec,
                     (doneTts, totalTts) => {
                         const ttsPct = 20 + Math.round((doneTts / Math.max(1, totalTts)) * 18);
-                        updateProgress(ttsPct, "Step 2/3: Synthesizing Neural Human Voices...", `Voiced human line ${doneTts} of ${totalTts}...`);
+                        updateProgress(ttsPct, "Step 2/3: Generating Human TTS Audio...", `Prepared character voice ${doneTts} of ${totalTts}...`);
                     },
-                    (frame, totalFrames, currentActIdx) => {
+                    (frame, totalFrames, currentActIdx, speakingName) => {
                         const pct = 38 + Math.round((frame / totalFrames) * 62);
+                        const badgeText = speakingName
+                            ? `SPEAKING NOW: ${speakingName.toUpperCase()}`
+                            : `SCENE ${currentActIdx + 1}/${script.acts.length} • 3D RENDER`;
                         updateProgress(
                             pct,
                             `Step 3/3: Rendering ${durationSec}.0s 3D Cinema...`,
-                            `3D Scene ${currentActIdx + 1}/${script.acts.length} • ${(frame / 30).toFixed(1)}s / ${durationSec}.0s`,
-                            `3D SCENE ${currentActIdx + 1}/${script.acts.length} • HUMAN TTS`
+                            `Scene ${currentActIdx + 1}/${script.acts.length} • ${(frame / 30).toFixed(1)}s / ${durationSec}.0s`,
+                            badgeText
                         );
                     }
                 );
@@ -424,7 +467,7 @@
         },
 
         // =========================================================================
-        // 3. AI STORY EXPANDER & VOICE ROLE RECOGNITION
+        // 3. AI STORY EXPANDER & CHARACTER VOICE BINDING
         // =========================================================================
         detectCharacterRolesFromPrompt(promptText) {
             const p = (promptText || '').toLowerCase();
@@ -439,20 +482,28 @@
             const entities = script.entities || [];
 
             entities.forEach((ent, idx) => {
-                const nameLower = `${ent.name || ''} ${ent.gender || ''}`.toLowerCase();
-                if (/(child|kid|baby|son|daughter|boy|girl|منداڵ|طفل)/i.test(nameLower)) {
-                    ent.gender = 'child';
-                    ent.scale = Math.min(ent.scale || 0.72, 0.75);
-                } else if (/(wife|woman|female|mother|mom|girl|sister|queen|ئافرەت|ژن|دایک|امرأة|زوجة)/i.test(nameLower)) {
-                    ent.gender = 'female';
-                    ent.scale = ent.scale || 0.96;
-                } else if (/(man|male|husband|father|dad|king|پیاو|باوک|رجل)/i.test(nameLower)) {
-                    ent.gender = 'male';
-                    ent.scale = ent.scale || 1.05;
+                const slotKey = ent.id || `e${idx + 1}`;
+                const manualOverride = this.voiceSlotOverrides[slotKey];
+
+                if (manualOverride && manualOverride !== 'auto') {
+                    ent.gender = manualOverride;
+                    ent.scale = manualOverride === 'child' ? 0.74 : (manualOverride === 'female' ? 0.96 : 1.05);
                 } else {
-                    if (idx === 0 && roles.hasMale) ent.gender = 'male';
-                    else if (idx === 1 && roles.hasFemale) ent.gender = 'female';
-                    else if (idx === 2 && roles.hasChild) ent.gender = 'child';
+                    const nameLower = `${ent.name || ''} ${ent.gender || ''}`.toLowerCase();
+                    if (/(child|kid|baby|son|daughter|boy|girl|منداڵ|طفل)/i.test(nameLower)) {
+                        ent.gender = 'child';
+                        ent.scale = Math.min(ent.scale || 0.74, 0.76);
+                    } else if (/(wife|woman|female|mother|mom|girl|sister|queen|ئافرەت|ژن|دایک|امرأة|زوجة)/i.test(nameLower)) {
+                        ent.gender = 'female';
+                        ent.scale = ent.scale || 0.96;
+                    } else if (/(man|male|husband|father|dad|king|پیاو|باوک|رجل)/i.test(nameLower)) {
+                        ent.gender = 'male';
+                        ent.scale = ent.scale || 1.05;
+                    } else {
+                        if (idx === 0 && roles.hasMale) ent.gender = 'male';
+                        else if (idx === 1 && roles.hasFemale) ent.gender = 'female';
+                        else if (idx === 2 && roles.hasChild) ent.gender = 'child';
+                    }
                 }
             });
 
@@ -461,9 +512,9 @@
 
             (script.acts || []).forEach(act => {
                 (act.actors || []).forEach(actor => {
-                    const g = genderMap[actor.id] || actor.voiceType || 'male';
-                    actor.voiceType = g;
-                    if (g === 'child' && /(cry|crying|tears|sad|گریان)/i.test(`${act.subtitle || ''} ${actor.expression || ''}`)) {
+                    const boundRole = genderMap[actor.id] || actor.voiceType || 'male';
+                    actor.voiceType = boundRole;
+                    if (boundRole === 'child' && /(cry|crying|tears|sad|گریان)/i.test(`${act.subtitle || ''} ${actor.expression || ''}`)) {
                         actor.expression = 'crying';
                         act.sound = 'child_cry';
                     }
@@ -476,9 +527,9 @@
         async generateFullDurationScript(userPrompt, durationSec, actCount) {
             const schemaPrompt = `You are a 3D Cinema Screenwriter & Animation Director.
 The user selected a ${durationSec}-SECOND 3D video. Generate EXACTLY ${actCount} sequential scenes ("acts") so ALL ${durationSec} seconds are filled with continuous 3D action and natural spoken human dialogue.
-IMPORTANT:
-- Set "gender": "male" | "female" | "child" accurately for each human 3D model, and matching "voiceType": "male" | "female" | "child" on every actor.
-- Every Act MUST have at least one actor with "speaking": true and a natural English "spokenLine" (5 to 12 words).
+CRITICAL RULES:
+- Assign "gender": "male" | "female" | "child" accurately to each 3D character entity ("e1", "e2", "e3") AND matching "voiceType": "male" | "female" | "child" to their actors so each character uses their own human voice when speaking!
+- Keep each character's "spokenLine" concise (4 to 8 natural English words) so characters take clean turns speaking within each scene without rushing.
 - Choose the matching 3D setting: "room" (house/family/indoor), "golden_city" or "night_city" (street/city), "forest", "space", "desert", "beach".
 
 Return ONLY valid JSON:
@@ -490,8 +541,8 @@ Return ONLY valid JSON:
       "id": "e1",
       "kind": "human" | "robot" | "monster" | "car" | "rocket" | "animal",
       "gender": "male" | "female" | "child",
-      "name": "Name",
-      "scale": 1.0,
+      "name": "Man",
+      "scale": 1.05,
       "primaryColor": "#2563eb",
       "secondaryColor": "#0f172a",
       "hairColor": "#1e293b",
@@ -508,7 +559,7 @@ Return ONLY valid JSON:
         {
           "id": "e1",
           "startX": 0.28,
-          "endX": 0.38,
+          "endX": 0.36,
           "startY": 0.83,
           "endY": 0.83,
           "facing": 1,
@@ -517,7 +568,7 @@ Return ONLY valid JSON:
           "holding": "none" | "suitcase" | "money" | "gold_bag" | "sword" | "food",
           "speaking": true,
           "voiceType": "male" | "female" | "child",
-          "spokenLine": "Natural spoken line"
+          "spokenLine": "Why did you do this to us?"
         }
       ]
     }
@@ -608,30 +659,27 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
 
             if (isFamily) {
                 const entities = [
-                    { id: 'e1', kind: 'human', gender: 'male', name: 'Father', scale: 1.05, primaryColor: '#2563eb', secondaryColor: '#0f172a', hairColor: '#1e293b', beard: true },
-                    { id: 'e2', kind: 'human', gender: 'female', name: 'Mother', scale: 0.96, primaryColor: '#e11d48', secondaryColor: '#4c0519', hairColor: '#451a03' }
+                    { id: 'e1', kind: 'human', gender: 'male', name: 'Man', scale: 1.05, primaryColor: '#2563eb', secondaryColor: '#0f172a', hairColor: '#1e293b', beard: true },
+                    { id: 'e2', kind: 'human', gender: 'female', name: 'Wife', scale: 0.96, primaryColor: '#e11d48', secondaryColor: '#4c0519', hairColor: '#451a03' }
                 ];
                 if (roles.hasChild) {
-                    entities.push({ id: 'e3', kind: 'human', gender: 'child', name: 'Child', scale: 0.72, primaryColor: '#f59e0b', secondaryColor: '#1e293b', hairColor: '#451a03' });
+                    entities.push({ id: 'e3', kind: 'human', gender: 'child', name: 'Child', scale: 0.74, primaryColor: '#f59e0b', secondaryColor: '#1e293b', hairColor: '#451a03' });
                 }
 
                 const storyBeats = [
-                    { sub: 'Tension rises inside the 3D living room', snd: 'speech', mLine: 'Why did you hide the truth from me?', fLine: '', cLine: '', mPose: 'argue', fPose: 'idle', cPose: 'idle', mExpr: 'angry', fExpr: 'shocked', cExpr: 'neutral', bag: 'none' },
-                    { sub: 'The wife responds during the heated argument', snd: 'speech', mLine: '', fLine: 'You never listen to what I say anymore!', cLine: '', mPose: 'idle', fPose: 'argue', cPose: 'idle', mExpr: 'angry', fExpr: 'angry', cExpr: 'shocked', bag: 'none' },
-                    { sub: 'Their child hears the shouting and begins crying', snd: 'child_cry', mLine: '', fLine: '', cLine: 'Please stop fighting, I am scared!', mPose: 'point', fPose: 'argue', cPose: 'cry', mExpr: 'angry', fExpr: 'sad', cExpr: 'crying', bag: 'none' },
-                    { sub: 'The mother comforts her crying child', snd: 'sad_violin', mLine: 'Wait, let us talk calmly about this.', fLine: 'Come here sweetheart, mommy is here.', cLine: '', mPose: 'idle', fPose: 'idle', cPose: 'cry', mExpr: 'sad', fExpr: 'crying', cExpr: 'crying', bag: 'none' },
-                    { sub: 'She packs their suitcase to leave the house', snd: 'footsteps', mLine: '', fLine: 'We need some time away from here.', cLine: 'Are we leaving our home mommy?', mPose: 'idle', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'sad', cExpr: 'crying', bag: 'suitcase' },
-                    { sub: 'They walk toward the front door together', snd: 'door_slam', mLine: 'Please do not go like this!', fLine: 'Goodbye, take care of yourself.', cLine: 'Goodbye daddy!', mPose: 'beg', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'crying', cExpr: 'crying', bag: 'suitcase' },
-                    { sub: 'Stepping toward the exit door with their bag', snd: 'footsteps', mLine: '', fLine: 'Stay close to me my little one.', cLine: 'I will stay with you mommy.', mPose: 'idle', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'sad', cExpr: 'sad', bag: 'suitcase' },
-                    { sub: 'Looking back one last time before leaving', snd: 'sad_violin', mLine: 'I promise I will make things right.', fLine: 'I hope one day things will change.', cLine: '', mPose: 'idle', fPose: 'idle', cPose: 'idle', mExpr: 'sad', fExpr: 'sad', cExpr: 'sad', bag: 'suitcase' },
-                    { sub: 'A new chapter begins as they move out', snd: 'speech', mLine: '', fLine: 'Everything is going to be okay now.', cLine: 'I love you mommy!', mPose: 'idle', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'happy', cExpr: 'happy', bag: 'suitcase' }
+                    { sub: 'Tension rises inside the living room', snd: 'speech', mLine: 'Why did you hide this from me?', fLine: 'I tried to tell you earlier!', cLine: '', mPose: 'argue', fPose: 'argue', cPose: 'idle', mExpr: 'angry', fExpr: 'shocked', cExpr: 'neutral', bag: 'none' },
+                    { sub: 'Their child hears the shouting and starts crying', snd: 'child_cry', mLine: '', fLine: 'Stop shouting in front of our child!', cLine: 'Please stop fighting, I am scared!', mPose: 'point', fPose: 'argue', cPose: 'cry', mExpr: 'angry', fExpr: 'sad', cExpr: 'crying', bag: 'none' },
+                    { sub: 'They pack their bag and move out the door', snd: 'door_slam', mLine: 'Please wait, do not leave!', fLine: 'Goodbye, we are moving out now.', cLine: 'Goodbye daddy!', mPose: 'beg', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'crying', cExpr: 'crying', bag: 'suitcase' },
+                    { sub: 'Stepping outside with their suitcase', snd: 'footsteps', mLine: 'I will make things right one day.', fLine: 'Stay close to me sweetheart.', cLine: 'I will stay with you mommy.', mPose: 'idle', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'sad', cExpr: 'crying', bag: 'suitcase' },
+                    { sub: 'Looking back one last time at the house', snd: 'sad_violin', mLine: 'Take care of yourselves.', fLine: 'We will be okay now.', cLine: '', mPose: 'idle', fPose: 'idle', cPose: 'idle', mExpr: 'sad', fExpr: 'sad', cExpr: 'sad', bag: 'suitcase' },
+                    { sub: 'A new beginning as they walk forward', snd: 'speech', mLine: '', fLine: 'Everything will be better from today.', cLine: 'I love you mommy!', mPose: 'idle', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'happy', cExpr: 'happy', bag: 'suitcase' }
                 ];
 
                 const acts = [];
                 for (let i = 0; i < actCount; i++) {
                     const b = storyBeats[i % storyBeats.length];
                     const progress = i / Math.max(1, actCount - 1);
-                    const walkOutOffset = progress > 0.5 ? (progress - 0.5) * 0.52 : 0;
+                    const walkOutOffset = progress >= 0.5 ? (progress - 0.5) * 0.55 : 0;
 
                     acts.push({
                         title: `Scene ${i + 1}`,
@@ -648,12 +696,10 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 return { setting: 'room', mood: 'dramatic', entities, acts };
             }
 
-            // General 3D multi-act story
             const kind = /(robot|mecha|ڕۆبۆت)/i.test(p) ? 'robot'
                 : /(monster|dragon|دڕندە)/i.test(p) ? 'monster'
                 : /(rocket|موشەک)/i.test(p) ? 'rocket'
-                : /(car|police|ئۆتۆمبێل)/i.test(p) ? 'car'
-                : /(dog|cat|lion|سەگ|شێر)/i.test(p) ? 'animal' : 'human';
+                : /(car|police|ئۆتۆمبێل)/i.test(p) ? 'car' : 'human';
 
             const entities = [
                 { id: 'e1', kind, gender: roles.hasFemale ? 'female' : (roles.hasChild ? 'child' : 'male'), name: 'Hero', scale: 1.05, primaryColor: '#3b82f6', secondaryColor: '#1e293b', hairColor: '#1f2937' }
@@ -677,7 +723,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                         holding: i >= Math.floor(actCount / 2) ? 'money' : 'none',
                         speaking: true,
                         voiceType: entities[0].gender,
-                        spokenLine: i === 0 ? promptText.slice(0, 60) : (i === actCount - 1 ? 'We finally achieved our goal!' : 'Let us keep moving forward!')
+                        spokenLine: i === 0 ? promptText.slice(0, 55) : (i === actCount - 1 ? 'We finally made it!' : 'Let us keep moving forward!')
                     }]
                 });
             }
@@ -685,7 +731,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
         },
 
         // =========================================================================
-        // 4. REAL 3D MODEL SCENE BUILDER (THREE.JS)
+        // 4. REAL 3D MODEL SCENE BUILDER (THREE.JS + ACTIVE SPEAKER VOICE RING)
         // =========================================================================
         buildThreeJsStage(width, height, script) {
             const THREE = window.THREE;
@@ -709,7 +755,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
 
             const setting = script.setting || 'room';
 
-            // 3-Point Studio & Environment Lighting
             const hemiLight = new THREE.HemisphereLight(
                 setting === 'room' ? 0xffe4e6 : 0xbae6fd,
                 setting === 'room' ? 0x451a03 : 0x1e293b,
@@ -730,26 +775,26 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
 
             let doorPivot = null;
 
-            // Build 3D Environment Architecture
             if (setting === 'room') {
                 scene.background = new THREE.Color(0x1e1b4b);
                 scene.fog = new THREE.FogExp2(0x1e1b4b, 0.032);
 
-                // 3D Hardwood Floor
-                const floorMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.45, metalness: 0.1 });
-                const floor = new THREE.Mesh(new THREE.BoxGeometry(24, 0.4, 14), floorMat);
+                const floor = new THREE.Mesh(
+                    new THREE.BoxGeometry(24, 0.4, 14),
+                    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.45, metalness: 0.1 })
+                );
                 floor.position.set(0, -0.2, 0);
                 floor.receiveShadow = true;
                 scene.add(floor);
 
-                // 3D Back Wall
-                const wallMat = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.75 });
-                const backWall = new THREE.Mesh(new THREE.BoxGeometry(24, 9, 0.4), wallMat);
+                const backWall = new THREE.Mesh(
+                    new THREE.BoxGeometry(24, 9, 0.4),
+                    new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.75 })
+                );
                 backWall.position.set(0, 4.3, -3.5);
                 backWall.receiveShadow = true;
                 scene.add(backWall);
 
-                // 3D Framed Window on Left
                 const winFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 0.25), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
                 winFrame.position.set(-4.2, 3.2, -3.25);
                 scene.add(winFrame);
@@ -758,7 +803,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 winGlass.position.set(-4.2, 3.2, -3.22);
                 scene.add(winGlass);
 
-                // 3D Luxury Sofa in Center Background
                 const sofaMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
                 const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.75, 1.3), sofaMat);
                 sofaBase.position.set(-0.2, 0.38, -2.3);
@@ -770,7 +814,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 sofaBack.castShadow = true;
                 scene.add(sofaBack);
 
-                // 3D Hinged Wooden Exit Door on Right (Swings open when characters leave!)
                 const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.8, 0.3), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
                 doorFrame.position.set(4.6, 1.9, -3.25);
                 scene.add(doorFrame);
@@ -795,7 +838,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 grass.receiveShadow = true;
                 scene.add(grass);
 
-                // 3D Pine Trees
                 for (let i = -5; i <= 5; i++) {
                     const tree = new THREE.Group();
                     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.8, 12), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
@@ -820,7 +862,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ground.position.set(0, -0.2, 0);
                 scene.add(ground);
 
-                // 3D Ringed Planet
                 const planet = new THREE.Mesh(new THREE.SphereGeometry(1.4, 32, 32), new THREE.MeshStandardMaterial({ color: 0x9333ea }));
                 planet.position.set(3.8, 4.2, -6.5);
                 scene.add(planet);
@@ -831,7 +872,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 scene.add(ring);
 
             } else {
-                // 3D Golden / Night City Skyline & Street
                 const isGolden = setting === 'golden_city';
                 scene.background = new THREE.Color(isGolden ? 0x311042 : 0x090d1e);
                 scene.fog = new THREE.FogExp2(isGolden ? 0x311042 : 0x090d1e, 0.032);
@@ -841,7 +881,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 road.receiveShadow = true;
                 scene.add(road);
 
-                // 3D Skyscrapers
                 for (let i = -5; i <= 5; i++) {
                     const bh = 3.5 + ((Math.abs(i) * 1.3) % 3.5);
                     const bldg = new THREE.Mesh(
@@ -853,7 +892,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 }
             }
 
-            // Build 3D Character & Entity Models
             const modelMap = {};
             (script.entities || []).forEach(ent => {
                 modelMap[ent.id] = this.create3DEntityRig(THREE, ent);
@@ -863,7 +901,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             return { THREE, renderer, scene, camera, webglCanvas, modelMap, doorPivot };
         },
 
-        // Creates a detailed articulated 3D Human / Robot / Monster / Vehicle / Animal rig
         create3DEntityRig(THREE, meta) {
             const kind = meta.kind || 'human';
             const gender = meta.gender || 'male';
@@ -874,6 +911,20 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             const bodyPivot = new THREE.Group();
             root.add(bodyPivot);
 
+            // Subtle 3D Voice Aura Ring under feet (illuminates ONLY when this character is speaking!)
+            const ringGeo = new THREE.RingGeometry(0.55, 0.72, 32);
+            ringGeo.rotateX(-Math.PI / 2);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: isFemale ? 0xf43f5e : (isChild ? 0xfbbf24 : 0x38bdf8),
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            });
+            const speakerRing = new THREE.Mesh(ringGeo, ringMat);
+            speakerRing.position.y = 0.02;
+            speakerRing.visible = false;
+            root.add(speakerRing);
+
             const primaryMat = new THREE.MeshStandardMaterial({ color: meta.primaryColor || '#2563eb', roughness: 0.45 });
             const secondaryMat = new THREE.MeshStandardMaterial({ color: meta.secondaryColor || '#1e293b', roughness: 0.55 });
             const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.4 });
@@ -882,16 +933,23 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             if (kind === 'robot' || kind === 'monster') {
                 const torso = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 0.75), primaryMat);
                 torso.position.y = 1.65;
-                torso.castShadow = true;
                 bodyPivot.add(torso);
 
+                const headGroup = new THREE.Group();
+                headGroup.position.y = 2.72;
                 const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 0.65), secondaryMat);
-                head.position.y = 2.72;
-                bodyPivot.add(head);
+                headGroup.add(head);
 
                 const visor = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.1), new THREE.MeshBasicMaterial({ color: kind === 'robot' ? 0x38bdf8 : 0xef4444 }));
-                visor.position.set(0, 2.74, 0.34);
-                bodyPivot.add(visor);
+                visor.position.set(0, 0.04, 0.34);
+                headGroup.add(visor);
+                bodyPivot.add(headGroup);
+
+                const jawPivot = new THREE.Group();
+                jawPivot.position.set(0, -0.18, 0.25);
+                const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.22), primaryMat);
+                jawPivot.add(jawMesh);
+                headGroup.add(jawPivot);
 
                 const leftLegPivot = new THREE.Group();
                 leftLegPivot.position.set(-0.32, 0.95, 0);
@@ -923,35 +981,10 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
 
                 const baseScale = meta.scale || 1.1;
                 root.scale.set(baseScale, baseScale, baseScale);
-                return { root, bodyPivot, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, jawPivot: null, tearsGroup: null, props: {} };
-            }
-
-            if (kind === 'car' || kind === 'rocket') {
-                const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 0.95), primaryMat);
-                chassis.position.y = 0.52;
-                chassis.castShadow = true;
-                bodyPivot.add(chassis);
-
-                const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.45, 0.85), secondaryMat);
-                cabin.position.set(-0.1, 0.98, 0);
-                bodyPivot.add(cabin);
-
-                const wheelGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.2, 16);
-                wheelGeo.rotateX(Math.PI / 2);
-                const wheelMat = new THREE.MeshStandardMaterial({ color: 0x090a0f });
-                [[-0.58, 0.26, 0.48], [0.58, 0.26, 0.48], [-0.58, 0.26, -0.48], [0.58, 0.26, -0.48]].forEach(pos => {
-                    const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
-                    wMesh.position.set(...pos);
-                    bodyPivot.add(wMesh);
-                });
-
-                const baseScale = meta.scale || 1.0;
-                root.scale.set(baseScale, baseScale, baseScale);
-                return { root, bodyPivot, leftLegPivot: null, rightLegPivot: null, leftArmPivot: null, rightArmPivot: null, jawPivot: null, tearsGroup: null, props: {} };
+                return { root, bodyPivot, speakerRing, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, headGroup, jawPivot, mouthCavity: null, tearsGroup: null, props: {} };
             }
 
             // ARTICULATED 3D HUMAN RIG (Male, Female, Child)
-            // 1. Left & Right 3D Legs with Hip Pivots & 3D Shoes
             const legMat = isFemale ? skinMat : secondaryMat;
             const shoeMat = new THREE.MeshStandardMaterial({ color: isFemale ? (meta.primaryColor || '#e11d48') : 0xf8fafc, roughness: 0.35 });
 
@@ -974,7 +1007,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             bodyPivot.add(leftLegPivot);
             bodyPivot.add(rightLegPivot);
 
-            // 2. 3D Torso (Sculpted Jacket for Male/Child; Tailored Bodice + Flared 3D Skirt for Female)
             if (isFemale) {
                 const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.56, 20), primaryMat);
                 bodice.position.y = 1.68;
@@ -992,12 +1024,10 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 bodyPivot.add(torso);
             }
 
-            // 3. 3D Neck
             const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.22, 16), skinMat);
             neck.position.y = 2.02;
             bodyPivot.add(neck);
 
-            // 4. Left & Right 3D Arms with Shoulder Pivots + Attachable 3D Props
             const makeArm = (xOffset) => {
                 const pivot = new THREE.Group();
                 pivot.position.set(xOffset, 1.88, 0);
@@ -1016,7 +1046,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             bodyPivot.add(leftArmPivot);
             bodyPivot.add(rightArmPivot);
 
-            // Attach 3D Props to Right Hand (hidden unless active in current Act)
             const suitcaseProp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.36, 0.18), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.4 }));
             suitcaseProp.position.set(0, -0.96, 0.08);
             suitcaseProp.visible = false;
@@ -1032,7 +1061,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             goldBagProp.visible = false;
             rightArmPivot.add(goldBagProp);
 
-            // 5. 3D Head Group (Sphere Cranium, 3D Hair, 3D Eyes, 3D Tears, Articulated 3D Lower Jaw)
             const headGroup = new THREE.Group();
             headGroup.position.y = 2.42;
             bodyPivot.add(headGroup);
@@ -1042,7 +1070,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             cranium.castShadow = true;
             headGroup.add(cranium);
 
-            // 3D Hair Styling
             const hairCap = new THREE.Mesh(
                 new THREE.SphereGeometry(headRadius * 1.04, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.56),
                 hairMat
@@ -1051,7 +1078,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             headGroup.add(hairCap);
 
             if (isFemale) {
-                // Long 3D Flowing Back Hair
                 const longHair = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.95, 20), hairMat);
                 longHair.position.set(0, -0.32, -0.14);
                 headGroup.add(longHair);
@@ -1063,7 +1089,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 headGroup.add(beardMesh);
             }
 
-            // 3D Eyes (White Sclera + Dark Pupil)
             [-0.12, 0.12].forEach(ex => {
                 const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
                 eyeWhite.position.set(ex, 0.05, headRadius * 0.88);
@@ -1074,7 +1099,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 headGroup.add(pupil);
             });
 
-            // 3D Streaming Tears (Visible when crying)
             const tearsGroup = new THREE.Group();
             const tearMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
             const tearL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), tearMat);
@@ -1086,17 +1110,17 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             tearsGroup.visible = false;
             headGroup.add(tearsGroup);
 
-            // 6. Articulated 3D Lower Jaw & Mouth Cavity (Moves dynamically with Neural TTS voice!)
+            // Articulated 3D Mouth & Jaw (Driven 1-to-1 by this character's own Human TTS Audio!)
             const mouthCavity = new THREE.Mesh(
-                new THREE.SphereGeometry(0.11, 16, 16),
+                new THREE.SphereGeometry(0.115, 16, 16),
                 new THREE.MeshBasicMaterial({ color: 0x4c0519 })
             );
-            mouthCavity.scale.set(1.2, 0.5, 0.6);
+            mouthCavity.scale.set(1.25, 0.25, 0.65);
             mouthCavity.position.set(0, -0.13, headRadius * 0.88);
             headGroup.add(mouthCavity);
 
             const teethMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(0.14, 0.035, 0.06),
+                new THREE.BoxGeometry(0.15, 0.035, 0.06),
                 new THREE.MeshBasicMaterial({ color: 0xffffff })
             );
             teethMesh.position.set(0, -0.10, headRadius * 0.92);
@@ -1105,19 +1129,20 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             const jawPivot = new THREE.Group();
             jawPivot.position.set(0, -0.11, headRadius * 0.65);
             const lowerLip = new THREE.Mesh(
-                new THREE.BoxGeometry(0.16, 0.055, 0.14),
+                new THREE.BoxGeometry(0.17, 0.058, 0.14),
                 new THREE.MeshStandardMaterial({ color: isFemale ? 0xe11d48 : 0xd97706 })
             );
             lowerLip.position.set(0, -0.03, 0.10);
             jawPivot.add(lowerLip);
             headGroup.add(jawPivot);
 
-            const baseScale = meta.scale || (isChild ? 0.72 : (isFemale ? 0.96 : 1.05));
+            const baseScale = meta.scale || (isChild ? 0.74 : (isFemale ? 0.96 : 1.05));
             root.scale.set(baseScale, baseScale, baseScale);
 
             return {
                 root,
                 bodyPivot,
+                speakerRing,
                 leftLegPivot,
                 rightLegPivot,
                 leftArmPivot,
@@ -1135,7 +1160,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
         },
 
         // =========================================================================
-        // 5. RENDER & RECORD 3D SCENE + NEURAL HUMAN TTS AUDIO
+        // 5. RENDER & RECORD 3D SCENE WITH SEQUENTIAL CHARACTER-LOCKED HUMAN VOICES
         // =========================================================================
         async renderAndRecord3DVideo(compositeCanvas, script, durationSec, onTtsProgress, onFrameProgress) {
             const isVertical = this.aspectRatio === '9:16';
@@ -1151,8 +1176,9 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 throw new Error("Video recording is not supported on this browser.");
             }
 
-            // Build the 3D WebGL Stage
             const stage3D = this.buildThreeJsStage(width, height, script);
+            const entityNameMap = {};
+            (script.entities || []).forEach(e => { entityNameMap[e.id] = e.name || e.gender || 'Character'; });
 
             const fps = 30;
             const totalFrames = fps * durationSec;
@@ -1164,7 +1190,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ? window.ZenoSounds.createRecordingSession(script.mood || 'dramatic')
                 : null;
 
-            // Preload genuine Neural Human TTS speech audio for all dialogue lines
             if (soundSession && soundSession.audioCtx && window.ZenoSounds.preloadHumanDialogueBuffers) {
                 const voiceBuffers = await window.ZenoSounds.preloadHumanDialogueBuffers(
                     soundSession.audioCtx,
@@ -1213,33 +1238,19 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                     const localT = localFrame / framesPerAct;
                     const currentAct = script.acts[actIdx] || script.acts[0];
 
-                    // Trigger Neural Human TTS Voices & Foley Audio
+                    // Start Sequential Character Human Dialogue Queue at the start of each Act!
+                    // Each character speaks their own human TTS voice one after another without overlap.
                     if (soundSession) {
-                        const speakers = (currentAct.actors || []).filter(a => a.speaking && a.spokenLine);
+                        if (localFrame === 3) {
+                            const speakers = (currentAct.actors || []).filter(a => a.speaking && a.spokenLine && a.spokenLine.trim().length > 0);
+                            if (speakers.length > 0 && typeof soundSession.playActDialogueSequence === 'function') {
+                                soundSession.playActDialogueSequence(actIdx, speakers);
+                            }
 
-                        if (localFrame === 4 && speakers[0]) {
-                            const sp = speakers[0];
-                            soundSession.speakHumanLine(
-                                sp.voiceType || 'male',
-                                sp.spokenLine,
-                                1.6,
-                                `${actIdx}_${sp.id}`
-                            );
-                        }
-                        if (localFrame === 48 && speakers[1]) {
-                            const sp2 = speakers[1];
-                            soundSession.speakHumanLine(
-                                sp2.voiceType || 'female',
-                                sp2.spokenLine,
-                                1.6,
-                                `${actIdx}_${sp2.id}`
-                            );
-                        }
-
-                        if (localFrame === 6) {
                             const snd = currentAct.sound || '';
                             if (['child_cry', 'door_slam', 'coin_jackpot', 'sad_violin', 'explosion'].includes(snd)) {
-                                soundSession.trigger(snd);
+                                const cryingActor = (currentAct.actors || []).find(a => a.expression === 'crying' || a.voiceType === 'child');
+                                soundSession.trigger(snd, cryingActor ? cryingActor.id : null);
                             }
                         } else if (currentAct.sound === 'footsteps' && frame % 12 === 0) {
                             soundSession.trigger('footsteps');
@@ -1248,9 +1259,10 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                         }
                     }
 
-                    const liveAudioMouth = soundSession && typeof soundSession.getLiveVoiceAperture === 'function'
-                        ? soundSession.getLiveVoiceAperture()
-                        : 0;
+                    // Query which EXACT character ID is speaking right now and their live audio aperture!
+                    const activeVoice = soundSession && typeof soundSession.getActiveSpeakerState === 'function'
+                        ? soundSession.getActiveSpeakerState()
+                        : { speakerId: null, aperture: 0 };
 
                     // Animate 3D Camera smoothly
                     const camAngle = Math.sin(t * 0.45) * 0.16;
@@ -1258,34 +1270,39 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                     stage3D.camera.position.set(Math.sin(camAngle) * 1.4, 2.55, camZoomZ);
                     stage3D.camera.lookAt(0, 1.5, 0);
 
-                    // Swing 3D Exit Door open when characters leave in later acts
                     if (stage3D.doorPivot) {
                         const shouldOpenDoor = (currentAct.sound === 'door_slam' || actIdx >= Math.floor(actCount * 0.6));
                         const targetDoorRot = shouldOpenDoor ? -1.25 : 0;
                         stage3D.doorPivot.rotation.y += (targetDoorRot - stage3D.doorPivot.rotation.y) * 0.12;
                     }
 
-                    // Update Every 3D Character Rig in the Scene
-                    const speakersInAct = (currentAct.actors || []).filter(a => a.speaking && a.spokenLine);
-
+                    // Update Every 3D Character Rig: ONLY the active speaker moves their 3D mouth!
                     (currentAct.actors || []).forEach((actorState, idx) => {
                         const rig = stage3D.modelMap[actorState.id];
                         if (!rig) return;
 
                         const ease = localT * localT * (3 - 2 * localT);
                         const normX = actorState.startX + (actorState.endX - actorState.startX) * ease;
-                        // Map normalized 0..1 X to 3D world space (-4.4 .. +4.4)
                         const worldX = (normX - 0.5) * 8.8;
                         rig.root.position.set(worldX, 0, (idx - 1) * 0.35);
 
-                        // Turn 3D character to face left (-PI/2) or right (+PI/2) smoothly
                         const targetRotY = (actorState.facing || 1) >= 0 ? Math.PI * 0.42 : -Math.PI * 0.42;
                         rig.root.rotation.y = targetRotY;
 
+                        const isThisCharacterSpeaking = (activeVoice.speakerId === actorState.id);
                         const pose = actorState.pose || 'idle';
                         const expr = actorState.expression || 'neutral';
                         const isWalking = pose === 'walk' || pose === 'run';
                         const gaitFreq = pose === 'run' ? 16 : 10;
+
+                        // Highlight Active Speaker with subtle pulsing 3D Voice Ring under their feet
+                        if (rig.speakerRing) {
+                            rig.speakerRing.visible = isThisCharacterSpeaking;
+                            if (isThisCharacterSpeaking) {
+                                const ringPulse = 1.0 + activeVoice.aperture * 0.35;
+                                rig.speakerRing.scale.set(ringPulse, ringPulse, 1);
+                            }
+                        }
 
                         // Animate 3D Legs & Body Bounce
                         if (rig.leftLegPivot && rig.rightLegPivot) {
@@ -1304,11 +1321,16 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                             }
                         }
 
-                        // Animate 3D Arms
+                        // Animate 3D Arms (with expressive talking gestures when this character is speaking!)
                         if (rig.leftArmPivot && rig.rightArmPivot) {
-                            if (pose === 'argue') {
-                                rig.rightArmPivot.rotation.x = -1.35 + Math.sin(t * 16) * 0.35;
-                                rig.leftArmPivot.rotation.x = -0.8 + Math.cos(t * 14) * 0.25;
+                            if (isThisCharacterSpeaking && !isWalking && pose !== 'cry') {
+                                rig.rightArmPivot.rotation.x = -0.85 + Math.sin(t * 14) * 0.32;
+                                rig.leftArmPivot.rotation.x = -0.45 + Math.cos(t * 12) * 0.22;
+                                rig.rightArmPivot.rotation.z = 0;
+                                rig.leftArmPivot.rotation.z = 0;
+                            } else if (pose === 'argue') {
+                                rig.rightArmPivot.rotation.x = -1.25 + Math.sin(t * 15) * 0.3;
+                                rig.leftArmPivot.rotation.x = -0.7 + Math.cos(t * 13) * 0.2;
                             } else if (pose === 'celebrate') {
                                 rig.rightArmPivot.rotation.z = -2.4 + Math.sin(t * 12) * 0.2;
                                 rig.leftArmPivot.rotation.z = 2.4 - Math.sin(t * 12) * 0.2;
@@ -1328,7 +1350,18 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                             }
                         }
 
-                        // Toggle 3D Props (Suitcase, Cash, Gold Bag)
+                        // Natural 3D Head Motion (Nods while speaking; turns slightly to listen when another speaks)
+                        if (rig.headGroup) {
+                            if (isThisCharacterSpeaking) {
+                                rig.headGroup.rotation.x = Math.sin(t * 12) * 0.08;
+                                rig.headGroup.rotation.y = Math.sin(t * 6) * 0.06;
+                            } else {
+                                rig.headGroup.rotation.x = 0;
+                                rig.headGroup.rotation.y = activeVoice.speakerId ? 0.12 : 0;
+                            }
+                        }
+
+                        // Toggle 3D Props
                         if (rig.props) {
                             const hProp = actorState.holding || 'none';
                             if (rig.props.suitcase) rig.props.suitcase.visible = (hProp === 'suitcase');
@@ -1336,7 +1369,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                             if (rig.props.gold_bag) rig.props.gold_bag.visible = (hProp === 'gold_bag');
                         }
 
-                        // Animate 3D Tears when Crying
+                        // Animate 3D Tears
                         if (rig.tearsGroup) {
                             rig.tearsGroup.visible = (expr === 'crying');
                             if (expr === 'crying') {
@@ -1344,24 +1377,20 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                             }
                         }
 
-                        // Animate 3D Articulated Jaw & Mouth Cavity in Sync with Neural Human TTS Voice!
-                        const speakerTurnIdx = speakersInAct.findIndex(s => s.id === actorState.id);
-                        let isMyTurn = false;
-                        if (speakerTurnIdx === 0 && localT >= 0.03 && localT <= 0.52) isMyTurn = true;
-                        else if (speakerTurnIdx >= 1 && localT > 0.48 && localT <= 0.94) isMyTurn = true;
+                        // STRICT 1-TO-1 LIP-SYNC:
+                        // ONLY the character currently emitting their Human TTS voice opens their 3D mouth!
+                        const mouthOpen = isThisCharacterSpeaking
+                            ? Math.min(1, activeVoice.aperture * 1.15)
+                            : (expr === 'crying' || expr === 'laughing' ? Math.abs(Math.sin(t * 18)) * 0.55 : 0);
 
-                        const isTalkingOrCrying = isMyTurn || expr === 'crying' || expr === 'laughing';
-                        const mouthOpen = isTalkingOrCrying
-                            ? Math.max(liveAudioMouth, Math.abs(Math.sin(t * 20 + idx)) * 0.75 + 0.15)
-                            : 0;
-
-                        if (rig.jawPivot && rig.mouthCavity) {
-                            rig.jawPivot.rotation.x = mouthOpen * 0.55;
-                            rig.mouthCavity.scale.y = 0.25 + mouthOpen * 1.4;
+                        if (rig.jawPivot) {
+                            rig.jawPivot.rotation.x = mouthOpen * 0.58;
+                        }
+                        if (rig.mouthCavity) {
+                            rig.mouthCavity.scale.y = 0.22 + mouthOpen * 1.45;
                         }
                     });
 
-                    // Render 3D Scene to WebGL Canvas, then Composite with Cinema Subtitles
                     stage3D.renderer.render(stage3D.scene, stage3D.camera);
                     compCtx.drawImage(stage3D.webglCanvas, 0, 0, width, height);
                     this.drawCinemaSubtitle(compCtx, currentAct.subtitle, width, height);
@@ -1373,7 +1402,8 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
 
                     frame++;
                     if (onFrameProgress && (frame % 4 === 0 || frame === totalFrames)) {
-                        onFrameProgress(frame, totalFrames, actIdx);
+                        const speakerLabel = activeVoice.speakerId ? (entityNameMap[activeVoice.speakerId] || '') : '';
+                        onFrameProgress(frame, totalFrames, actIdx, speakerLabel);
                     }
                 }, 1000 / fps);
             });
@@ -1416,7 +1446,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
         },
 
         renderCompletedVideoPlayer(cardWrap, videoUrl, promptText, ext, durationSec) {
-            const fileName = `zoneweb-${durationSec}s-3d-video.${ext}`;
+            const fileName = `zoneweb-${durationSec}s-3d-voice-video.${ext}`;
             window.__lastGeneratedVideoUrl = videoUrl;
             window.__lastGeneratedVideoPrompt = promptText;
 
@@ -1425,9 +1455,9 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             ${this.getCustomLogoSvg(18)}
-                            <span class="text-xs md:text-sm font-extrabold text-white">3D Model Cinema Video Ready</span>
+                            <span class="text-xs md:text-sm font-extrabold text-white">3D Human-Voice Video Ready</span>
                         </div>
-                        <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${durationSec}.0s • 3D + HUMAN TTS</span>
+                        <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${durationSec}.0s • 3D LIP-SYNC</span>
                     </div>
 
                     <p class="text-xs text-gray-300">Scene: <b class="text-white">${promptText.replace(/</g, '&lt;')}</b></p>

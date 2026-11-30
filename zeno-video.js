@@ -1,13 +1,11 @@
 /**
- * ZENO-VIDEO.JS - 3D Character Cinema Engine with Character-Bound Human TTS Voices
- * 1. Binds Human TTS Voices (`Male`, `Female`, `Child`) directly to each 3D character:
- *    - Characters speak sequentially in natural turn-taking order (`playActDialogueSequence`).
- *    - Real-time 3D Lip-Sync locks onto `activeSpeakerState.speakerId` so ONLY the character whose
- *      human voice is currently playing moves their 3D jaw, mouth, and lips!
- *    - Non-speaking characters keep their mouths closed and turn their 3D heads to look at the speaker,
- *      while a subtle 3D voice aura ring highlights the active speaker.
- * 2. Includes optional per-character Voice Override controls right inside the Video Studio panel.
- * 3. Supports 10s (3 Scenes), 20s (6 Scenes), and 30s (9 Scenes) durations + Three.js 3D models.
+ * ZENO-VIDEO.JS - Dual 2D & 3D Cinema Video Engine with Character-Bound Human TTS Voices
+ * 1. Adds 2 Dimension Mode Buttons inside Video Studio:
+ *    - "2D" Button -> Generates the video using the high-detail 2D Shaded Canvas Animation Engine
+ *    - "3D" Button -> Generates the video using the Three.js WebGL 3D Model Cinema Engine
+ * 2. Removes the bottom sound-preview bar from the Video Studio panel.
+ * 3. Binds real Neural Human TTS voices directly to each character so their exact dialogue plays
+ *    from their mouths with real-time 1-to-1 lip-sync.
  */
 (function () {
     const ZenoVideo = {
@@ -17,9 +15,9 @@
         emojiObserver: null,
         aspectRatio: '16:9',
         selectedDuration: 10,
+        renderDimension: '3d', // '2d' or '3d'
         threeReady: false,
 
-        // Optional manual voice assignment per character slot ('auto' | 'male' | 'female' | 'child')
         voiceSlotOverrides: {
             e1: 'auto',
             e2: 'auto',
@@ -154,7 +152,7 @@
         },
 
         // =========================================================================
-        // 1. TOP "GENERATE VIDEO" BUTTON & 3D CHARACTER VOICE STUDIO PANEL
+        // 1. TOP "GENERATE VIDEO" BUTTON & 2D / 3D VIDEO STUDIO PANEL
         // =========================================================================
         injectTopGenerateVideoButton() {
             const topPreviewBtn = document.getElementById('topPreviewBtn');
@@ -184,10 +182,10 @@
                         </span>
                         <div>
                             <div class="flex items-center gap-2">
-                                <span class="text-xs font-extrabold text-white">3D Character Human-Voice Studio</span>
-                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold">1-to-1 Voice Sync</span>
+                                <span class="text-xs font-extrabold text-white">AI 2D & 3D Human-Voice Studio</span>
+                                <span id="zwModeDimensionBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold">3D MODE</span>
                             </div>
-                            <p class="text-[10px] text-gray-300">Each 3D character uses their own Human TTS voice & moves their mouth when speaking</p>
+                            <p class="text-[10px] text-gray-300">Characters speak out loud with real human voices & lip-sync</p>
                         </div>
                     </div>
                     <button onclick="window.ZenoVideo.toggleVideoMode(false)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-red-600 text-gray-200 hover:text-white flex items-center justify-center transition">
@@ -226,15 +224,23 @@
                     </div>
                 </div>
 
-                <!-- Duration (10s / 20s / 30s), Aspect Ratio & Render Button -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <div class="flex items-center gap-1.5">
-                        <div class="flex items-center bg-black/60 p-0.5 rounded-lg border border-emerald-500/35">
-                            <button type="button" id="zwDur10" onclick="window.ZenoVideo.setDuration(10)" class="px-2.5 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold transition">10s</button>
-                            <button type="button" id="zwDur20" onclick="window.ZenoVideo.setDuration(20)" class="px-2.5 py-1 rounded-md text-gray-300 hover:text-white text-[11px] font-bold transition">20s</button>
-                            <button type="button" id="zwDur30" onclick="window.ZenoVideo.setDuration(30)" class="px-2.5 py-1 rounded-md text-gray-300 hover:text-white text-[11px] font-bold transition">30s</button>
+                <!-- 2D & 3D Buttons + Duration (10s / 20s / 30s) + Aspect Ratio + Create Button -->
+                <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <!-- 2D & 3D Dimension Buttons -->
+                        <div class="flex items-center bg-black/65 p-0.5 rounded-lg border border-indigo-400/40">
+                            <button type="button" id="zwDim2D" onclick="window.ZenoVideo.setDimensionMode('2d')" class="px-2.5 py-1 rounded-md text-gray-300 hover:text-white text-[11px] font-extrabold transition">2D</button>
+                            <button type="button" id="zwDim3D" onclick="window.ZenoVideo.setDimensionMode('3d')" class="px-2.5 py-1 rounded-md bg-indigo-600 text-white text-[11px] font-extrabold shadow transition">3D</button>
                         </div>
 
+                        <!-- Duration Buttons: 10s, 20s, 30s -->
+                        <div class="flex items-center bg-black/60 p-0.5 rounded-lg border border-emerald-500/35">
+                            <button type="button" id="zwDur10" onclick="window.ZenoVideo.setDuration(10)" class="px-2 py-1 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold transition">10s</button>
+                            <button type="button" id="zwDur20" onclick="window.ZenoVideo.setDuration(20)" class="px-2 py-1 rounded-md text-gray-300 hover:text-white text-[10px] font-bold transition">20s</button>
+                            <button type="button" id="zwDur30" onclick="window.ZenoVideo.setDuration(30)" class="px-2 py-1 rounded-md text-gray-300 hover:text-white text-[10px] font-bold transition">30s</button>
+                        </div>
+
+                        <!-- Aspect Ratio -->
                         <div class="flex items-center bg-black/50 p-0.5 rounded-lg border border-white/15">
                             <button type="button" id="zwRatio169" onclick="window.ZenoVideo.setAspectRatio('16:9')" class="px-2 py-1 rounded-md bg-fuchsia-600 text-white text-[10px] font-extrabold">16:9</button>
                             <button type="button" id="zwRatio916" onclick="window.ZenoVideo.setAspectRatio('9:16')" class="px-2 py-1 rounded-md text-gray-300 text-[10px] font-bold">9:16</button>
@@ -242,15 +248,30 @@
                     </div>
 
                     <button type="button" onclick="window.ZenoVideo.triggerInstantVideoFromChat()" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white text-[11px] font-extrabold shadow transition">
-                        Create <span id="zwCreateBtnDurLabel">10s</span> 3D Video
+                        Create <span id="zwCreateBtnDurLabel">10s 3D</span> Video
                     </button>
                 </div>
             `;
 
             chatCard.insertBefore(panel, chatCard.firstChild);
-            if (window.ZenoSounds && typeof window.ZenoSounds.injectSoundPreviewBar === 'function') {
-                window.ZenoSounds.injectSoundPreviewBar();
+        },
+
+        setDimensionMode(mode) {
+            this.renderDimension = mode === '2d' ? '2d' : '3d';
+            const btn2D = document.getElementById('zwDim2D');
+            const btn3D = document.getElementById('zwDim3D');
+            if (btn2D && btn3D) {
+                btn2D.className = this.renderDimension === '2d'
+                    ? "px-2.5 py-1 rounded-md bg-indigo-600 text-white text-[11px] font-extrabold shadow transition"
+                    : "px-2.5 py-1 rounded-md text-gray-300 hover:text-white text-[11px] font-extrabold transition";
+                btn3D.className = this.renderDimension === '3d'
+                    ? "px-2.5 py-1 rounded-md bg-indigo-600 text-white text-[11px] font-extrabold shadow transition"
+                    : "px-2.5 py-1 rounded-md text-gray-300 hover:text-white text-[11px] font-extrabold transition";
             }
+            const badge = document.getElementById('zwModeDimensionBadge');
+            if (badge) badge.innerText = `${this.renderDimension.toUpperCase()} MODE`;
+            const lbl = document.getElementById('zwCreateBtnDurLabel');
+            if (lbl) lbl.innerText = `${this.selectedDuration}s ${this.renderDimension.toUpperCase()}`;
         },
 
         setCharacterVoiceOverride(slotId, voiceRole) {
@@ -263,12 +284,12 @@
                 const btn = document.getElementById('zwDur' + d);
                 if (btn) {
                     btn.className = (d === seconds)
-                        ? "px-2.5 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold shadow transition"
-                        : "px-2.5 py-1 rounded-md text-gray-300 hover:text-white text-[11px] font-bold transition";
+                        ? "px-2 py-1 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold shadow transition"
+                        : "px-2 py-1 rounded-md text-gray-300 hover:text-white text-[10px] font-bold transition";
                 }
             });
             const lbl = document.getElementById('zwCreateBtnDurLabel');
-            if (lbl) lbl.innerText = `${seconds}s`;
+            if (lbl) lbl.innerText = `${seconds}s ${this.renderDimension.toUpperCase()}`;
         },
 
         setAspectRatio(ratio) {
@@ -289,9 +310,8 @@
 
             if (enable) {
                 panel?.classList.remove('hidden');
-                if (window.ZenoSounds) window.ZenoSounds.injectSoundPreviewBar();
                 if (chatInput) {
-                    chatInput.placeholder = `Describe your ${this.selectedDuration}s 3D story (who speaks, actions, emotions)...`;
+                    chatInput.placeholder = `Describe your ${this.selectedDuration}s ${this.renderDimension.toUpperCase()} story (what characters say & do)...`;
                     chatInput.focus();
                 }
                 topBtn?.classList.add('ring-2', 'ring-fuchsia-300');
@@ -309,10 +329,10 @@
             const promptText = (chatInput?.value || '').trim();
             if (!promptText) {
                 chatInput?.focus();
-                return alert("Please write your 3D video story first!");
+                return alert("Please write your video story first!");
             }
             chatInput.value = '';
-            this.create3DAnimatedVideo(promptText);
+            this.createAnimatedVideo(promptText);
         },
 
         hookChatSubmissionForVideo() {
@@ -324,7 +344,7 @@
                 if (this.videoModeActive || /\b(generate video|create video|make a video|make video|ڤیدیۆ دروست بکە|ڤیدیۆیەک دروست بکە)\b/i.test(text)) {
                     if (!text) return;
                     chatInput.value = '';
-                    await this.create3DAnimatedVideo(text);
+                    await this.createAnimatedVideo(text);
                     return;
                 }
 
@@ -335,9 +355,9 @@
         },
 
         // =========================================================================
-        // 2. MAIN 3D VIDEO PIPELINE
+        // 2. MAIN VIDEO PIPELINE (SUPPORTS BOTH 2D & 3D MODES WITH REAL HUMAN TTS)
         // =========================================================================
-        async create3DAnimatedVideo(userPrompt) {
+        async createAnimatedVideo(userPrompt) {
             if (this.isGeneratingVideo) return;
 
             if (window.ZenoUltimate && window.ZenoUltimate.forbiddenPattern && window.ZenoUltimate.forbiddenPattern.test(userPrompt)) {
@@ -350,15 +370,16 @@
 
             this.isGeneratingVideo = true;
             const durationSec = this.selectedDuration || 10;
+            const dimMode = this.renderDimension || '3d';
             const actCount = durationSec === 30 ? 9 : (durationSec === 20 ? 6 : 3);
 
             document.getElementById('heroPrompt')?.classList.add('hidden');
             if (typeof window.appendMessage === 'function') {
-                window.appendMessage('user', `[${durationSec}s 3D Human-Voice Video] ${userPrompt}`);
+                window.appendMessage('user', `[${durationSec}s ${dimMode.toUpperCase()} Human-Voice Video] ${userPrompt}`);
             }
 
             const feed = document.getElementById('chatFeed');
-            const cardId = 'zw_3d_vid_' + Date.now();
+            const cardId = 'zw_vid_' + Date.now();
             const startTime = performance.now();
 
             const cardWrap = document.createElement('div');
@@ -369,11 +390,11 @@
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5">
                             <div class="w-8 h-8 rounded-xl bg-fuchsia-600 text-white flex items-center justify-center">
-                                <i class="fa-solid fa-cube fa-spin text-xs"></i>
+                                <i class="fa-solid fa-film fa-beat text-xs"></i>
                             </div>
                             <div>
-                                <p id="${cardId}_phase" class="text-xs md:text-sm font-extrabold text-white">Step 1/3: Assigning Human Voices to 3D Characters...</p>
-                                <p id="${cardId}_detail" class="text-[11px] text-fuchsia-300">Directing ${actCount} scenes & binding character voices...</p>
+                                <p id="${cardId}_phase" class="text-xs md:text-sm font-extrabold text-white">Step 1/3: Directing ${dimMode.toUpperCase()} Characters & Dialogue...</p>
+                                <p id="${cardId}_detail" class="text-[11px] text-fuchsia-300">Writing exact character lines & preparing human voices...</p>
                             </div>
                         </div>
                         <div class="text-right shrink-0">
@@ -390,7 +411,7 @@
                         <canvas id="${cardId}_stageCanvas" class="w-full max-h-80 object-contain mx-auto block bg-black"></canvas>
                         <div class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/75 border border-white/15 text-[10px] font-bold text-emerald-300 flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-                            <span id="${cardId}_actBadge">3D CHARACTER LIP-SYNC + VOICE</span>
+                            <span id="${cardId}_actBadge">${dimMode.toUpperCase()} RENDER + HUMAN VOICE</span>
                         </div>
                     </div>
                 </div>
@@ -417,30 +438,33 @@
             };
 
             try {
-                await this.ensureThreeJsLoaded();
+                if (dimMode === '3d') {
+                    await this.ensureThreeJsLoaded();
+                }
 
-                updateProgress(10, `Step 1/3: Directing ${durationSec}s 3D Story (${actCount} Scenes)...`, "Binding Male, Female & Child voices to characters...");
+                updateProgress(10, `Step 1/3: Directing ${durationSec}s ${dimMode.toUpperCase()} Story...`, "Assigning exact dialogue & Male, Female, Child voices...");
                 const script = await this.generateFullDurationScript(userPrompt, durationSec, actCount);
 
-                updateProgress(20, "Step 2/3: Generating Human TTS Audio for Each Character...", "Synthesizing natural human voices...");
+                updateProgress(20, "Step 2/3: Generating Real Human TTS Voices...", "Synthesizing natural human speech audio...");
                 const stageCanvas = document.getElementById(`${cardId}_stageCanvas`);
 
-                const { blob, extension } = await this.renderAndRecord3DVideo(
+                const { blob, extension } = await this.renderAndRecordVideo(
                     stageCanvas,
                     script,
                     durationSec,
+                    dimMode,
                     (doneTts, totalTts) => {
                         const ttsPct = 20 + Math.round((doneTts / Math.max(1, totalTts)) * 18);
-                        updateProgress(ttsPct, "Step 2/3: Generating Human TTS Audio...", `Prepared character voice ${doneTts} of ${totalTts}...`);
+                        updateProgress(ttsPct, "Step 2/3: Generating Real Human TTS Voices...", `Voiced character line ${doneTts} of ${totalTts}...`);
                     },
                     (frame, totalFrames, currentActIdx, speakingName) => {
                         const pct = 38 + Math.round((frame / totalFrames) * 62);
                         const badgeText = speakingName
                             ? `SPEAKING NOW: ${speakingName.toUpperCase()}`
-                            : `SCENE ${currentActIdx + 1}/${script.acts.length} • 3D RENDER`;
+                            : `${dimMode.toUpperCase()} SCENE ${currentActIdx + 1}/${script.acts.length}`;
                         updateProgress(
                             pct,
-                            `Step 3/3: Rendering ${durationSec}.0s 3D Cinema...`,
+                            `Step 3/3: Rendering ${durationSec}.0s ${dimMode.toUpperCase()} Video...`,
                             `Scene ${currentActIdx + 1}/${script.acts.length} • ${(frame / 30).toFixed(1)}s / ${durationSec}.0s`,
                             badgeText
                         );
@@ -449,14 +473,14 @@
 
                 clearInterval(timerInterval);
                 const videoUrl = URL.createObjectURL(blob);
-                this.renderCompletedVideoPlayer(cardWrap, videoUrl, userPrompt, extension, durationSec);
+                this.renderCompletedVideoPlayer(cardWrap, videoUrl, userPrompt, extension, durationSec, dimMode);
 
             } catch (err) {
                 clearInterval(timerInterval);
                 cardWrap.innerHTML = `
                     <div class="w-full max-w-[92%] rounded-2xl p-4 card-bg border border-red-500/40 text-xs text-red-300 space-y-2">
-                        <p class="font-bold">3D Render Notice: ${err.message}</p>
-                        <button onclick="window.ZenoVideo.create3DAnimatedVideo(\`${userPrompt.replace(/`/g, '')}\`)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold">Retry</button>
+                        <p class="font-bold">Render Notice: ${err.message}</p>
+                        <button onclick="window.ZenoVideo.createAnimatedVideo(\`${userPrompt.replace(/`/g, '')}\`)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold">Retry</button>
                     </div>
                 `;
             } finally {
@@ -467,7 +491,7 @@
         },
 
         // =========================================================================
-        // 3. AI STORY EXPANDER & CHARACTER VOICE BINDING
+        // 3. AI STORY DIRECTOR & EXACT DIALOGUE PARSER
         // =========================================================================
         detectCharacterRolesFromPrompt(promptText) {
             const p = (promptText || '').toLowerCase();
@@ -525,12 +549,12 @@
         },
 
         async generateFullDurationScript(userPrompt, durationSec, actCount) {
-            const schemaPrompt = `You are a 3D Cinema Screenwriter & Animation Director.
-The user selected a ${durationSec}-SECOND 3D video. Generate EXACTLY ${actCount} sequential scenes ("acts") so ALL ${durationSec} seconds are filled with continuous 3D action and natural spoken human dialogue.
+            const schemaPrompt = `You are a Cinema Screenwriter & Animation Director.
+The user selected a ${durationSec}-SECOND video. Generate EXACTLY ${actCount} sequential scenes ("acts") so ALL ${durationSec} seconds are filled with continuous action and natural spoken human dialogue.
 CRITICAL RULES:
-- Assign "gender": "male" | "female" | "child" accurately to each 3D character entity ("e1", "e2", "e3") AND matching "voiceType": "male" | "female" | "child" to their actors so each character uses their own human voice when speaking!
-- Keep each character's "spokenLine" concise (4 to 8 natural English words) so characters take clean turns speaking within each scene without rushing.
-- Choose the matching 3D setting: "room" (house/family/indoor), "golden_city" or "night_city" (street/city), "forest", "space", "desert", "beach".
+- Follow the user's exact dialogue instructions! If the user says "make a man ask X and make the woman say Y", write those exact questions and answers into "spokenLine" for each character!
+- Assign "gender": "male" | "female" | "child" accurately to each entity ("e1", "e2", "e3") AND matching "voiceType": "male" | "female" | "child" to their actors.
+- Choose the matching setting: "room" (house/office/indoor), "golden_city" or "night_city" (street/city), "forest", "space", "desert", "beach".
 
 Return ONLY valid JSON:
 {
@@ -546,29 +570,28 @@ Return ONLY valid JSON:
       "primaryColor": "#2563eb",
       "secondaryColor": "#0f172a",
       "hairColor": "#1e293b",
-      "hat": "none" | "crown" | "police",
       "beard": false
     }
   ],
   "acts": [
     {
       "title": "Scene 1",
-      "subtitle": "Narrative caption (max 60 chars)",
-      "sound": "speech" | "child_cry" | "door_slam" | "footsteps" | "laugh" | "sad_violin" | "coin_jackpot" | "explosion",
+      "subtitle": "Narrative caption (max 62 chars)",
+      "sound": "speech" | "child_cry" | "door_slam" | "footsteps" | "coin_jackpot" | "explosion",
       "actors": [
         {
           "id": "e1",
-          "startX": 0.28,
+          "startX": 0.30,
           "endX": 0.36,
           "startY": 0.83,
           "endY": 0.83,
           "facing": 1,
-          "pose": "argue" | "walk" | "run" | "idle" | "beg" | "point" | "punch" | "celebrate" | "fall" | "cry",
-          "expression": "angry" | "crying" | "sad" | "happy" | "laughing" | "shocked" | "neutral",
-          "holding": "none" | "suitcase" | "money" | "gold_bag" | "sword" | "food",
+          "pose": "argue" | "walk" | "run" | "idle" | "beg" | "point" | "celebrate" | "fall" | "cry",
+          "expression": "happy" | "angry" | "crying" | "sad" | "shocked" | "neutral",
+          "holding": "none" | "suitcase" | "money" | "gold_bag",
           "speaking": true,
           "voiceType": "male" | "female" | "child",
-          "spokenLine": "Why did you do this to us?"
+          "spokenLine": "Exact spoken line for this character"
         }
       ]
     }
@@ -587,7 +610,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 contents: [{ parts: [{ text: schemaPrompt }] }],
-                                generationConfig: { temperature: 0.75, maxOutputTokens: 4096, responseMimeType: "application/json" }
+                                generationConfig: { temperature: 0.7, maxOutputTokens: 4096, responseMimeType: "application/json" }
                             })
                         });
                         if (res.ok) {
@@ -649,81 +672,116 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 } catch (e) {}
             }
 
-            return this.enforceAccurateVoiceTypes(this.buildRichFallbackActs(userPrompt, actCount), userPrompt);
+            return this.enforceAccurateVoiceTypes(this.buildSmartFallbackScript(userPrompt, actCount), userPrompt);
         },
 
-        buildRichFallbackActs(promptText, actCount) {
+        // Extracts exact "ask ... say ..." dialogue even if offline!
+        buildSmartFallbackScript(promptText, actCount) {
             const roles = this.detectCharacterRolesFromPrompt(promptText);
-            const p = (promptText || '').toLowerCase();
-            const isFamily = roles.hasFemale || roles.hasChild || /(family|house|home|room|wife|husband|ماڵ|هاوسەر)/i.test(p);
+            const p = (promptText || '').trim();
+            const lower = p.toLowerCase();
 
-            if (isFamily) {
+            // Check if prompt has explicit conversation ("asking ... says ...")
+            const askMatch = p.match(/(?:asking|asks|ask)\s+(?:a\s+|the\s+)?(?:woman|man|girl|boy|her|him)?\s*(?:for|about)?\s*([^,.]+?)(?:\s+and|\s+then|$)/i);
+            const sayMatch = p.match(/(?:says|say|saying|answers|replies)\s+(?:that\s+)?(.+)$/i);
+
+            if (roles.hasMale && roles.hasFemale) {
                 const entities = [
                     { id: 'e1', kind: 'human', gender: 'male', name: 'Man', scale: 1.05, primaryColor: '#2563eb', secondaryColor: '#0f172a', hairColor: '#1e293b', beard: true },
-                    { id: 'e2', kind: 'human', gender: 'female', name: 'Wife', scale: 0.96, primaryColor: '#e11d48', secondaryColor: '#4c0519', hairColor: '#451a03' }
+                    { id: 'e2', kind: 'human', gender: 'female', name: 'Woman', scale: 0.96, primaryColor: '#e11d48', secondaryColor: '#4c0519', hairColor: '#451a03' }
                 ];
                 if (roles.hasChild) {
                     entities.push({ id: 'e3', kind: 'human', gender: 'child', name: 'Child', scale: 0.74, primaryColor: '#f59e0b', secondaryColor: '#1e293b', hairColor: '#451a03' });
                 }
 
-                const storyBeats = [
-                    { sub: 'Tension rises inside the living room', snd: 'speech', mLine: 'Why did you hide this from me?', fLine: 'I tried to tell you earlier!', cLine: '', mPose: 'argue', fPose: 'argue', cPose: 'idle', mExpr: 'angry', fExpr: 'shocked', cExpr: 'neutral', bag: 'none' },
-                    { sub: 'Their child hears the shouting and starts crying', snd: 'child_cry', mLine: '', fLine: 'Stop shouting in front of our child!', cLine: 'Please stop fighting, I am scared!', mPose: 'point', fPose: 'argue', cPose: 'cry', mExpr: 'angry', fExpr: 'sad', cExpr: 'crying', bag: 'none' },
-                    { sub: 'They pack their bag and move out the door', snd: 'door_slam', mLine: 'Please wait, do not leave!', fLine: 'Goodbye, we are moving out now.', cLine: 'Goodbye daddy!', mPose: 'beg', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'crying', cExpr: 'crying', bag: 'suitcase' },
-                    { sub: 'Stepping outside with their suitcase', snd: 'footsteps', mLine: 'I will make things right one day.', fLine: 'Stay close to me sweetheart.', cLine: 'I will stay with you mommy.', mPose: 'idle', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'sad', cExpr: 'crying', bag: 'suitcase' },
-                    { sub: 'Looking back one last time at the house', snd: 'sad_violin', mLine: 'Take care of yourselves.', fLine: 'We will be okay now.', cLine: '', mPose: 'idle', fPose: 'idle', cPose: 'idle', mExpr: 'sad', fExpr: 'sad', cExpr: 'sad', bag: 'suitcase' },
-                    { sub: 'A new beginning as they walk forward', snd: 'speech', mLine: '', fLine: 'Everything will be better from today.', cLine: 'I love you mommy!', mPose: 'idle', fPose: 'walk', cPose: 'walk', mExpr: 'sad', fExpr: 'happy', cExpr: 'happy', bag: 'suitcase' }
-                ];
+                const isSadDrama = /(fight|break up|broke up|cheat|cry|leave|move out|revenge|شەڕ|گریان)/i.test(lower);
+                const qLine = askMatch ? askMatch[1].trim() : (isSadDrama ? 'Why did you break my trust?' : 'Can you tell me how this works?');
+                const aLine = sayMatch ? sayMatch[1].trim() : (isSadDrama ? 'I am sorry, I have to leave now.' : 'It lets you build your own website and start your business!');
 
                 const acts = [];
                 for (let i = 0; i < actCount; i++) {
-                    const b = storyBeats[i % storyBeats.length];
-                    const progress = i / Math.max(1, actCount - 1);
-                    const walkOutOffset = progress >= 0.5 ? (progress - 0.5) * 0.55 : 0;
-
+                    const isEven = i % 2 === 0;
                     acts.push({
                         title: `Scene ${i + 1}`,
-                        subtitle: b.sub,
-                        sound: b.snd,
+                        subtitle: isEven ? qLine.slice(0, 60) : aLine.slice(0, 60),
+                        sound: isSadDrama && roles.hasChild && i === 1 ? 'child_cry' : 'speech',
                         actors: [
-                            { id: 'e1', startX: 0.28, endX: 0.33, startY: 0.83, endY: 0.83, facing: 1, pose: b.mPose, expression: b.mExpr, holding: 'none', speaking: Boolean(b.mLine), voiceType: 'male', spokenLine: b.mLine },
-                            { id: 'e2', startX: 0.54 + walkOutOffset * 0.6, endX: 0.58 + walkOutOffset * 0.8, startY: 0.83, endY: 0.83, facing: walkOutOffset > 0 ? 1 : -1, pose: b.fPose, expression: b.fExpr, holding: b.bag, speaking: Boolean(b.fLine), voiceType: 'female', spokenLine: b.fLine },
-                            ...(roles.hasChild ? [{ id: 'e3', startX: 0.68 + walkOutOffset * 0.6, endX: 0.72 + walkOutOffset * 0.8, startY: 0.83, endY: 0.83, facing: walkOutOffset > 0 ? 1 : -1, pose: b.cPose, expression: b.cExpr, holding: 'none', speaking: Boolean(b.cLine), voiceType: 'child', spokenLine: b.cLine }] : [])
+                            {
+                                id: 'e1',
+                                startX: 0.32,
+                                endX: 0.36,
+                                startY: 0.83,
+                                endY: 0.83,
+                                facing: 1,
+                                pose: isEven ? 'point' : 'idle',
+                                expression: isSadDrama ? 'angry' : 'happy',
+                                holding: 'none',
+                                speaking: isEven,
+                                voiceType: 'male',
+                                spokenLine: isEven ? qLine : ''
+                            },
+                            {
+                                id: 'e2',
+                                startX: 0.62,
+                                endX: 0.58,
+                                startY: 0.83,
+                                endY: 0.83,
+                                facing: -1,
+                                pose: !isEven ? 'point' : 'idle',
+                                expression: isSadDrama ? 'sad' : 'happy',
+                                holding: 'none',
+                                speaking: !isEven,
+                                voiceType: 'female',
+                                spokenLine: !isEven ? aLine : ''
+                            },
+                            ...(roles.hasChild ? [{
+                                id: 'e3',
+                                startX: 0.74,
+                                endX: 0.72,
+                                startY: 0.83,
+                                endY: 0.83,
+                                facing: -1,
+                                pose: isSadDrama ? 'cry' : 'idle',
+                                expression: isSadDrama ? 'crying' : 'happy',
+                                holding: 'none',
+                                speaking: isSadDrama && i === 1,
+                                voiceType: 'child',
+                                spokenLine: isSadDrama && i === 1 ? 'Please stop fighting!' : ''
+                            }] : [])
                         ]
                     });
                 }
 
-                return { setting: 'room', mood: 'dramatic', entities, acts };
+                return {
+                    setting: 'room',
+                    mood: isSadDrama ? 'dramatic' : 'happy',
+                    entities,
+                    acts
+                };
             }
 
-            const kind = /(robot|mecha|ڕۆبۆت)/i.test(p) ? 'robot'
-                : /(monster|dragon|دڕندە)/i.test(p) ? 'monster'
-                : /(rocket|موشەک)/i.test(p) ? 'rocket'
-                : /(car|police|ئۆتۆمبێل)/i.test(p) ? 'car' : 'human';
-
             const entities = [
-                { id: 'e1', kind, gender: roles.hasFemale ? 'female' : (roles.hasChild ? 'child' : 'male'), name: 'Hero', scale: 1.05, primaryColor: '#3b82f6', secondaryColor: '#1e293b', hairColor: '#1f2937' }
+                { id: 'e1', kind: 'human', gender: roles.hasFemale ? 'female' : (roles.hasChild ? 'child' : 'male'), name: 'Hero', scale: 1.05, primaryColor: '#3b82f6', secondaryColor: '#1e293b', hairColor: '#1f2937' }
             ];
             const acts = [];
             for (let i = 0; i < actCount; i++) {
-                const startX = 0.22 + (i / actCount) * 0.50;
                 acts.push({
                     title: `Scene ${i + 1}`,
-                    subtitle: `${promptText.slice(0, 52)} (Part ${i + 1})`,
-                    sound: i === actCount - 1 ? 'coin_jackpot' : 'speech',
+                    subtitle: p.slice(0, 60),
+                    sound: 'speech',
                     actors: [{
                         id: 'e1',
-                        startX,
-                        endX: Math.min(0.78, startX + 0.08),
+                        startX: 0.30 + (i / actCount) * 0.35,
+                        endX: 0.38 + (i / actCount) * 0.35,
                         startY: 0.83,
                         endY: 0.83,
                         facing: 1,
                         pose: i === actCount - 1 ? 'celebrate' : 'walk',
-                        expression: i === actCount - 1 ? 'happy' : 'neutral',
-                        holding: i >= Math.floor(actCount / 2) ? 'money' : 'none',
+                        expression: 'happy',
+                        holding: 'none',
                         speaking: true,
                         voiceType: entities[0].gender,
-                        spokenLine: i === 0 ? promptText.slice(0, 55) : (i === actCount - 1 ? 'We finally made it!' : 'Let us keep moving forward!')
+                        spokenLine: p.slice(0, 90)
                     }]
                 });
             }
@@ -731,438 +789,9 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
         },
 
         // =========================================================================
-        // 4. REAL 3D MODEL SCENE BUILDER (THREE.JS + ACTIVE SPEAKER VOICE RING)
+        // 4. UNIFIED RENDERER: ROUTES TO 2D CANVAS ENGINE OR 3D THREE.JS ENGINE
         // =========================================================================
-        buildThreeJsStage(width, height, script) {
-            const THREE = window.THREE;
-            const webglCanvas = document.createElement('canvas');
-            webglCanvas.width = width;
-            webglCanvas.height = height;
-
-            const renderer = new THREE.WebGLRenderer({
-                canvas: webglCanvas,
-                antialias: true,
-                preserveDrawingBuffer: true
-            });
-            renderer.setSize(width, height, false);
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-            const scene = new THREE.Scene();
-            const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
-            camera.position.set(0, 2.5, 9.2);
-            camera.lookAt(0, 1.55, 0);
-
-            const setting = script.setting || 'room';
-
-            const hemiLight = new THREE.HemisphereLight(
-                setting === 'room' ? 0xffe4e6 : 0xbae6fd,
-                setting === 'room' ? 0x451a03 : 0x1e293b,
-                0.85
-            );
-            scene.add(hemiLight);
-
-            const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
-            keyLight.position.set(4.5, 8.5, 6.5);
-            keyLight.castShadow = true;
-            keyLight.shadow.mapSize.width = 1024;
-            keyLight.shadow.mapSize.height = 1024;
-            scene.add(keyLight);
-
-            const rimLight = new THREE.DirectionalLight(0x818cf8, 0.65);
-            rimLight.position.set(-5, 4, -4);
-            scene.add(rimLight);
-
-            let doorPivot = null;
-
-            if (setting === 'room') {
-                scene.background = new THREE.Color(0x1e1b4b);
-                scene.fog = new THREE.FogExp2(0x1e1b4b, 0.032);
-
-                const floor = new THREE.Mesh(
-                    new THREE.BoxGeometry(24, 0.4, 14),
-                    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.45, metalness: 0.1 })
-                );
-                floor.position.set(0, -0.2, 0);
-                floor.receiveShadow = true;
-                scene.add(floor);
-
-                const backWall = new THREE.Mesh(
-                    new THREE.BoxGeometry(24, 9, 0.4),
-                    new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.75 })
-                );
-                backWall.position.set(0, 4.3, -3.5);
-                backWall.receiveShadow = true;
-                scene.add(backWall);
-
-                const winFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 0.25), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
-                winFrame.position.set(-4.2, 3.2, -3.25);
-                scene.add(winFrame);
-
-                const winGlass = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.1, 0.3), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-                winGlass.position.set(-4.2, 3.2, -3.22);
-                scene.add(winGlass);
-
-                const sofaMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
-                const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.75, 1.3), sofaMat);
-                sofaBase.position.set(-0.2, 0.38, -2.3);
-                sofaBase.castShadow = true;
-                scene.add(sofaBase);
-
-                const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.35), sofaMat);
-                sofaBack.position.set(-0.2, 1.1, -2.78);
-                sofaBack.castShadow = true;
-                scene.add(sofaBack);
-
-                const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.8, 0.3), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
-                doorFrame.position.set(4.6, 1.9, -3.25);
-                scene.add(doorFrame);
-
-                doorPivot = new THREE.Group();
-                doorPivot.position.set(3.75, 0, -3.1);
-                const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.6, 0.14), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.4 }));
-                doorLeaf.position.set(0.85, 1.8, 0);
-                doorPivot.add(doorLeaf);
-
-                const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 }));
-                knob.position.set(1.48, 1.75, 0.12);
-                doorPivot.add(knob);
-                scene.add(doorPivot);
-
-            } else if (setting === 'forest') {
-                scene.background = new THREE.Color(0x0ea5e9);
-                scene.fog = new THREE.FogExp2(0x7dd3fc, 0.035);
-
-                const grass = new THREE.Mesh(new THREE.BoxGeometry(36, 0.4, 24), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 }));
-                grass.position.set(0, -0.2, 0);
-                grass.receiveShadow = true;
-                scene.add(grass);
-
-                for (let i = -5; i <= 5; i++) {
-                    const tree = new THREE.Group();
-                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.8, 12), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
-                    trunk.position.y = 0.9;
-                    tree.add(trunk);
-
-                    const leaves1 = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.2, 14), new THREE.MeshStandardMaterial({ color: 0x166534 }));
-                    leaves1.position.y = 2.4;
-                    tree.add(leaves1);
-
-                    const leaves2 = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.8, 14), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
-                    leaves2.position.y = 3.5;
-                    tree.add(leaves2);
-
-                    tree.position.set(i * 2.2 + (i % 2) * 0.5, 0, -3.5 - Math.abs(i % 3) * 1.4);
-                    scene.add(tree);
-                }
-
-            } else if (setting === 'space') {
-                scene.background = new THREE.Color(0x03050c);
-                const ground = new THREE.Mesh(new THREE.BoxGeometry(36, 0.4, 24), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }));
-                ground.position.set(0, -0.2, 0);
-                scene.add(ground);
-
-                const planet = new THREE.Mesh(new THREE.SphereGeometry(1.4, 32, 32), new THREE.MeshStandardMaterial({ color: 0x9333ea }));
-                planet.position.set(3.8, 4.2, -6.5);
-                scene.add(planet);
-
-                const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.14, 12, 48), new THREE.MeshStandardMaterial({ color: 0xd8b4fe }));
-                ring.position.set(3.8, 4.2, -6.5);
-                ring.rotation.x = 1.2;
-                scene.add(ring);
-
-            } else {
-                const isGolden = setting === 'golden_city';
-                scene.background = new THREE.Color(isGolden ? 0x311042 : 0x090d1e);
-                scene.fog = new THREE.FogExp2(isGolden ? 0x311042 : 0x090d1e, 0.032);
-
-                const road = new THREE.Mesh(new THREE.BoxGeometry(36, 0.4, 18), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
-                road.position.set(0, -0.2, 0);
-                road.receiveShadow = true;
-                scene.add(road);
-
-                for (let i = -5; i <= 5; i++) {
-                    const bh = 3.5 + ((Math.abs(i) * 1.3) % 3.5);
-                    const bldg = new THREE.Mesh(
-                        new THREE.BoxGeometry(1.8, bh, 1.8),
-                        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
-                    );
-                    bldg.position.set(i * 2.3, bh / 2, -4.5);
-                    scene.add(bldg);
-                }
-            }
-
-            const modelMap = {};
-            (script.entities || []).forEach(ent => {
-                modelMap[ent.id] = this.create3DEntityRig(THREE, ent);
-                scene.add(modelMap[ent.id].root);
-            });
-
-            return { THREE, renderer, scene, camera, webglCanvas, modelMap, doorPivot };
-        },
-
-        create3DEntityRig(THREE, meta) {
-            const kind = meta.kind || 'human';
-            const gender = meta.gender || 'male';
-            const isFemale = gender === 'female';
-            const isChild = gender === 'child';
-
-            const root = new THREE.Group();
-            const bodyPivot = new THREE.Group();
-            root.add(bodyPivot);
-
-            // Subtle 3D Voice Aura Ring under feet (illuminates ONLY when this character is speaking!)
-            const ringGeo = new THREE.RingGeometry(0.55, 0.72, 32);
-            ringGeo.rotateX(-Math.PI / 2);
-            const ringMat = new THREE.MeshBasicMaterial({
-                color: isFemale ? 0xf43f5e : (isChild ? 0xfbbf24 : 0x38bdf8),
-                side: THREE.DoubleSide,
-                transparent: true,
-                opacity: 0.85
-            });
-            const speakerRing = new THREE.Mesh(ringGeo, ringMat);
-            speakerRing.position.y = 0.02;
-            speakerRing.visible = false;
-            root.add(speakerRing);
-
-            const primaryMat = new THREE.MeshStandardMaterial({ color: meta.primaryColor || '#2563eb', roughness: 0.45 });
-            const secondaryMat = new THREE.MeshStandardMaterial({ color: meta.secondaryColor || '#1e293b', roughness: 0.55 });
-            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.4 });
-            const hairMat = new THREE.MeshStandardMaterial({ color: meta.hairColor || '#1f2937', roughness: 0.6 });
-
-            if (kind === 'robot' || kind === 'monster') {
-                const torso = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 0.75), primaryMat);
-                torso.position.y = 1.65;
-                bodyPivot.add(torso);
-
-                const headGroup = new THREE.Group();
-                headGroup.position.y = 2.72;
-                const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 0.65), secondaryMat);
-                headGroup.add(head);
-
-                const visor = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.1), new THREE.MeshBasicMaterial({ color: kind === 'robot' ? 0x38bdf8 : 0xef4444 }));
-                visor.position.set(0, 0.04, 0.34);
-                headGroup.add(visor);
-                bodyPivot.add(headGroup);
-
-                const jawPivot = new THREE.Group();
-                jawPivot.position.set(0, -0.18, 0.25);
-                const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.22), primaryMat);
-                jawPivot.add(jawMesh);
-                headGroup.add(jawPivot);
-
-                const leftLegPivot = new THREE.Group();
-                leftLegPivot.position.set(-0.32, 0.95, 0);
-                const lLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.36), secondaryMat);
-                lLeg.position.y = -0.47;
-                leftLegPivot.add(lLeg);
-                bodyPivot.add(leftLegPivot);
-
-                const rightLegPivot = new THREE.Group();
-                rightLegPivot.position.set(0.32, 0.95, 0);
-                const rLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.36), secondaryMat);
-                rLeg.position.y = -0.47;
-                rightLegPivot.add(rLeg);
-                bodyPivot.add(rightLegPivot);
-
-                const leftArmPivot = new THREE.Group();
-                leftArmPivot.position.set(-0.76, 2.2, 0);
-                const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), primaryMat);
-                lArm.position.y = -0.45;
-                leftArmPivot.add(lArm);
-                bodyPivot.add(leftArmPivot);
-
-                const rightArmPivot = new THREE.Group();
-                rightArmPivot.position.set(0.76, 2.2, 0);
-                const rArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 0.28), primaryMat);
-                rArm.position.y = -0.45;
-                rightArmPivot.add(rArm);
-                bodyPivot.add(rightArmPivot);
-
-                const baseScale = meta.scale || 1.1;
-                root.scale.set(baseScale, baseScale, baseScale);
-                return { root, bodyPivot, speakerRing, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, headGroup, jawPivot, mouthCavity: null, tearsGroup: null, props: {} };
-            }
-
-            // ARTICULATED 3D HUMAN RIG (Male, Female, Child)
-            const legMat = isFemale ? skinMat : secondaryMat;
-            const shoeMat = new THREE.MeshStandardMaterial({ color: isFemale ? (meta.primaryColor || '#e11d48') : 0xf8fafc, roughness: 0.35 });
-
-            const makeLeg = (xOffset) => {
-                const pivot = new THREE.Group();
-                pivot.position.set(xOffset, 0.96, 0);
-                const legMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.88, 16), legMat);
-                legMesh.position.y = -0.44;
-                legMesh.castShadow = true;
-                pivot.add(legMesh);
-
-                const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.38), shoeMat);
-                shoe.position.set(0, -0.88, 0.06);
-                shoe.castShadow = true;
-                pivot.add(shoe);
-                return pivot;
-            };
-            const leftLegPivot = makeLeg(-0.19);
-            const rightLegPivot = makeLeg(0.19);
-            bodyPivot.add(leftLegPivot);
-            bodyPivot.add(rightLegPivot);
-
-            if (isFemale) {
-                const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.56, 20), primaryMat);
-                bodice.position.y = 1.68;
-                bodice.castShadow = true;
-                bodyPivot.add(bodice);
-
-                const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.52, 0.65, 24), primaryMat);
-                skirt.position.y = 1.12;
-                skirt.castShadow = true;
-                bodyPivot.add(skirt);
-            } else {
-                const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.29, 0.96, 20), primaryMat);
-                torso.position.y = 1.46;
-                torso.castShadow = true;
-                bodyPivot.add(torso);
-            }
-
-            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.22, 16), skinMat);
-            neck.position.y = 2.02;
-            bodyPivot.add(neck);
-
-            const makeArm = (xOffset) => {
-                const pivot = new THREE.Group();
-                pivot.position.set(xOffset, 1.88, 0);
-                const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.72, 14), primaryMat);
-                sleeve.position.y = -0.36;
-                sleeve.castShadow = true;
-                pivot.add(sleeve);
-
-                const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), skinMat);
-                hand.position.y = -0.76;
-                pivot.add(hand);
-                return pivot;
-            };
-            const leftArmPivot = makeArm(-0.42);
-            const rightArmPivot = makeArm(0.42);
-            bodyPivot.add(leftArmPivot);
-            bodyPivot.add(rightArmPivot);
-
-            const suitcaseProp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.36, 0.18), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.4 }));
-            suitcaseProp.position.set(0, -0.96, 0.08);
-            suitcaseProp.visible = false;
-            rightArmPivot.add(suitcaseProp);
-
-            const moneyProp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.06), new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x15803d, emissiveIntensity: 0.4 }));
-            moneyProp.position.set(0, -0.84, 0.16);
-            moneyProp.visible = false;
-            rightArmPivot.add(moneyProp);
-
-            const goldBagProp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.6, roughness: 0.3 }));
-            goldBagProp.position.set(0, -0.92, 0.12);
-            goldBagProp.visible = false;
-            rightArmPivot.add(goldBagProp);
-
-            const headGroup = new THREE.Group();
-            headGroup.position.y = 2.42;
-            bodyPivot.add(headGroup);
-
-            const headRadius = isChild ? 0.38 : 0.35;
-            const cranium = new THREE.Mesh(new THREE.SphereGeometry(headRadius, 28, 28), skinMat);
-            cranium.castShadow = true;
-            headGroup.add(cranium);
-
-            const hairCap = new THREE.Mesh(
-                new THREE.SphereGeometry(headRadius * 1.04, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.56),
-                hairMat
-            );
-            hairCap.position.y = 0.03;
-            headGroup.add(hairCap);
-
-            if (isFemale) {
-                const longHair = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.95, 20), hairMat);
-                longHair.position.set(0, -0.32, -0.14);
-                headGroup.add(longHair);
-            } else if (meta.beard && !isChild) {
-                const beardMesh = new THREE.Mesh(
-                    new THREE.SphereGeometry(headRadius * 1.01, 20, 20, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45),
-                    hairMat
-                );
-                headGroup.add(beardMesh);
-            }
-
-            [-0.12, 0.12].forEach(ex => {
-                const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-                eyeWhite.position.set(ex, 0.05, headRadius * 0.88);
-                headGroup.add(eyeWhite);
-
-                const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), new THREE.MeshBasicMaterial({ color: 0x090a0f }));
-                pupil.position.set(ex, 0.05, headRadius * 0.98);
-                headGroup.add(pupil);
-            });
-
-            const tearsGroup = new THREE.Group();
-            const tearMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-            const tearL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), tearMat);
-            tearL.position.set(-0.13, -0.06, headRadius * 0.95);
-            const tearR = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), tearMat);
-            tearR.position.set(0.13, -0.06, headRadius * 0.95);
-            tearsGroup.add(tearL);
-            tearsGroup.add(tearR);
-            tearsGroup.visible = false;
-            headGroup.add(tearsGroup);
-
-            // Articulated 3D Mouth & Jaw (Driven 1-to-1 by this character's own Human TTS Audio!)
-            const mouthCavity = new THREE.Mesh(
-                new THREE.SphereGeometry(0.115, 16, 16),
-                new THREE.MeshBasicMaterial({ color: 0x4c0519 })
-            );
-            mouthCavity.scale.set(1.25, 0.25, 0.65);
-            mouthCavity.position.set(0, -0.13, headRadius * 0.88);
-            headGroup.add(mouthCavity);
-
-            const teethMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(0.15, 0.035, 0.06),
-                new THREE.MeshBasicMaterial({ color: 0xffffff })
-            );
-            teethMesh.position.set(0, -0.10, headRadius * 0.92);
-            headGroup.add(teethMesh);
-
-            const jawPivot = new THREE.Group();
-            jawPivot.position.set(0, -0.11, headRadius * 0.65);
-            const lowerLip = new THREE.Mesh(
-                new THREE.BoxGeometry(0.17, 0.058, 0.14),
-                new THREE.MeshStandardMaterial({ color: isFemale ? 0xe11d48 : 0xd97706 })
-            );
-            lowerLip.position.set(0, -0.03, 0.10);
-            jawPivot.add(lowerLip);
-            headGroup.add(jawPivot);
-
-            const baseScale = meta.scale || (isChild ? 0.74 : (isFemale ? 0.96 : 1.05));
-            root.scale.set(baseScale, baseScale, baseScale);
-
-            return {
-                root,
-                bodyPivot,
-                speakerRing,
-                leftLegPivot,
-                rightLegPivot,
-                leftArmPivot,
-                rightArmPivot,
-                headGroup,
-                jawPivot,
-                mouthCavity,
-                tearsGroup,
-                props: {
-                    suitcase: suitcaseProp,
-                    money: moneyProp,
-                    gold_bag: goldBagProp
-                }
-            };
-        },
-
-        // =========================================================================
-        // 5. RENDER & RECORD 3D SCENE WITH SEQUENTIAL CHARACTER-LOCKED HUMAN VOICES
-        // =========================================================================
-        async renderAndRecord3DVideo(compositeCanvas, script, durationSec, onTtsProgress, onFrameProgress) {
+        async renderAndRecordVideo(compositeCanvas, script, durationSec, dimMode, onTtsProgress, onFrameProgress) {
             const isVertical = this.aspectRatio === '9:16';
             const width = isVertical ? 480 : 854;
             const height = isVertical ? 854 : 480;
@@ -1176,7 +805,10 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 throw new Error("Video recording is not supported on this browser.");
             }
 
-            const stage3D = this.buildThreeJsStage(width, height, script);
+            const stage3D = (dimMode === '3d' && window.THREE)
+                ? this.buildThreeJsStage(width, height, script)
+                : null;
+
             const entityNameMap = {};
             (script.entities || []).forEach(e => { entityNameMap[e.id] = e.name || e.gender || 'Character'; });
 
@@ -1214,7 +846,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
                 recorder.onstop = () => {
                     if (soundSession) soundSession.stopAll();
-                    stage3D.renderer.dispose();
+                    if (stage3D && stage3D.renderer) stage3D.renderer.dispose();
                     const isMp4 = (chosenMime || '').includes('mp4');
                     resolve({
                         blob: new Blob(chunks, { type: chosenMime || 'video/webm' }),
@@ -1238,161 +870,36 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                     const localT = localFrame / framesPerAct;
                     const currentAct = script.acts[actIdx] || script.acts[0];
 
-                    // Start Sequential Character Human Dialogue Queue at the start of each Act!
-                    // Each character speaks their own human TTS voice one after another without overlap.
+                    // Play Sequential Human Voices for Characters in Current Scene
                     if (soundSession) {
                         if (localFrame === 3) {
                             const speakers = (currentAct.actors || []).filter(a => a.speaking && a.spokenLine && a.spokenLine.trim().length > 0);
                             if (speakers.length > 0 && typeof soundSession.playActDialogueSequence === 'function') {
                                 soundSession.playActDialogueSequence(actIdx, speakers);
                             }
-
                             const snd = currentAct.sound || '';
-                            if (['child_cry', 'door_slam', 'coin_jackpot', 'sad_violin', 'explosion'].includes(snd)) {
+                            if (['child_cry', 'door_slam', 'coin_jackpot', 'explosion'].includes(snd)) {
                                 const cryingActor = (currentAct.actors || []).find(a => a.expression === 'crying' || a.voiceType === 'child');
                                 soundSession.trigger(snd, cryingActor ? cryingActor.id : null);
                             }
                         } else if (currentAct.sound === 'footsteps' && frame % 12 === 0) {
                             soundSession.trigger('footsteps');
-                        } else if (currentAct.sound === 'laugh' && frame % 28 === 0) {
-                            soundSession.trigger('laugh');
                         }
                     }
 
-                    // Query which EXACT character ID is speaking right now and their live audio aperture!
                     const activeVoice = soundSession && typeof soundSession.getActiveSpeakerState === 'function'
                         ? soundSession.getActiveSpeakerState()
                         : { speakerId: null, aperture: 0 };
 
-                    // Animate 3D Camera smoothly
-                    const camAngle = Math.sin(t * 0.45) * 0.16;
-                    const camZoomZ = (actIdx % 2 === 1) ? (8.3 - localT * 0.5) : 9.1;
-                    stage3D.camera.position.set(Math.sin(camAngle) * 1.4, 2.55, camZoomZ);
-                    stage3D.camera.lookAt(0, 1.5, 0);
-
-                    if (stage3D.doorPivot) {
-                        const shouldOpenDoor = (currentAct.sound === 'door_slam' || actIdx >= Math.floor(actCount * 0.6));
-                        const targetDoorRot = shouldOpenDoor ? -1.25 : 0;
-                        stage3D.doorPivot.rotation.y += (targetDoorRot - stage3D.doorPivot.rotation.y) * 0.12;
+                    if (stage3D) {
+                        // === 3D RENDER PATH ===
+                        this.render3DFrame(stage3D, script, currentAct, actIdx, actCount, t, localT, activeVoice);
+                        compCtx.drawImage(stage3D.webglCanvas, 0, 0, width, height);
+                    } else {
+                        // === 2D RENDER PATH ===
+                        this.render2DFrame(compCtx, width, height, script, currentAct, actIdx, t, localT, frame, activeVoice);
                     }
 
-                    // Update Every 3D Character Rig: ONLY the active speaker moves their 3D mouth!
-                    (currentAct.actors || []).forEach((actorState, idx) => {
-                        const rig = stage3D.modelMap[actorState.id];
-                        if (!rig) return;
-
-                        const ease = localT * localT * (3 - 2 * localT);
-                        const normX = actorState.startX + (actorState.endX - actorState.startX) * ease;
-                        const worldX = (normX - 0.5) * 8.8;
-                        rig.root.position.set(worldX, 0, (idx - 1) * 0.35);
-
-                        const targetRotY = (actorState.facing || 1) >= 0 ? Math.PI * 0.42 : -Math.PI * 0.42;
-                        rig.root.rotation.y = targetRotY;
-
-                        const isThisCharacterSpeaking = (activeVoice.speakerId === actorState.id);
-                        const pose = actorState.pose || 'idle';
-                        const expr = actorState.expression || 'neutral';
-                        const isWalking = pose === 'walk' || pose === 'run';
-                        const gaitFreq = pose === 'run' ? 16 : 10;
-
-                        // Highlight Active Speaker with subtle pulsing 3D Voice Ring under their feet
-                        if (rig.speakerRing) {
-                            rig.speakerRing.visible = isThisCharacterSpeaking;
-                            if (isThisCharacterSpeaking) {
-                                const ringPulse = 1.0 + activeVoice.aperture * 0.35;
-                                rig.speakerRing.scale.set(ringPulse, ringPulse, 1);
-                            }
-                        }
-
-                        // Animate 3D Legs & Body Bounce
-                        if (rig.leftLegPivot && rig.rightLegPivot) {
-                            if (isWalking) {
-                                rig.leftLegPivot.rotation.x = Math.sin(t * gaitFreq) * 0.65;
-                                rig.rightLegPivot.rotation.x = -Math.sin(t * gaitFreq) * 0.65;
-                                rig.bodyPivot.position.y = Math.abs(Math.sin(t * gaitFreq)) * 0.08;
-                            } else if (pose === 'celebrate') {
-                                rig.leftLegPivot.rotation.x = 0;
-                                rig.rightLegPivot.rotation.x = 0;
-                                rig.bodyPivot.position.y = Math.abs(Math.sin(t * 10)) * 0.22;
-                            } else {
-                                rig.leftLegPivot.rotation.x = 0;
-                                rig.rightLegPivot.rotation.x = 0;
-                                rig.bodyPivot.position.y = Math.sin(t * 3) * 0.015;
-                            }
-                        }
-
-                        // Animate 3D Arms (with expressive talking gestures when this character is speaking!)
-                        if (rig.leftArmPivot && rig.rightArmPivot) {
-                            if (isThisCharacterSpeaking && !isWalking && pose !== 'cry') {
-                                rig.rightArmPivot.rotation.x = -0.85 + Math.sin(t * 14) * 0.32;
-                                rig.leftArmPivot.rotation.x = -0.45 + Math.cos(t * 12) * 0.22;
-                                rig.rightArmPivot.rotation.z = 0;
-                                rig.leftArmPivot.rotation.z = 0;
-                            } else if (pose === 'argue') {
-                                rig.rightArmPivot.rotation.x = -1.25 + Math.sin(t * 15) * 0.3;
-                                rig.leftArmPivot.rotation.x = -0.7 + Math.cos(t * 13) * 0.2;
-                            } else if (pose === 'celebrate') {
-                                rig.rightArmPivot.rotation.z = -2.4 + Math.sin(t * 12) * 0.2;
-                                rig.leftArmPivot.rotation.z = 2.4 - Math.sin(t * 12) * 0.2;
-                            } else if (pose === 'cry') {
-                                rig.rightArmPivot.rotation.x = -1.7;
-                                rig.leftArmPivot.rotation.x = -1.7;
-                            } else if (isWalking) {
-                                rig.rightArmPivot.rotation.x = Math.sin(t * gaitFreq) * 0.55;
-                                rig.leftArmPivot.rotation.x = -Math.sin(t * gaitFreq) * 0.55;
-                                rig.rightArmPivot.rotation.z = 0;
-                                rig.leftArmPivot.rotation.z = 0;
-                            } else {
-                                rig.rightArmPivot.rotation.x = 0;
-                                rig.leftArmPivot.rotation.x = 0;
-                                rig.rightArmPivot.rotation.z = 0;
-                                rig.leftArmPivot.rotation.z = 0;
-                            }
-                        }
-
-                        // Natural 3D Head Motion (Nods while speaking; turns slightly to listen when another speaks)
-                        if (rig.headGroup) {
-                            if (isThisCharacterSpeaking) {
-                                rig.headGroup.rotation.x = Math.sin(t * 12) * 0.08;
-                                rig.headGroup.rotation.y = Math.sin(t * 6) * 0.06;
-                            } else {
-                                rig.headGroup.rotation.x = 0;
-                                rig.headGroup.rotation.y = activeVoice.speakerId ? 0.12 : 0;
-                            }
-                        }
-
-                        // Toggle 3D Props
-                        if (rig.props) {
-                            const hProp = actorState.holding || 'none';
-                            if (rig.props.suitcase) rig.props.suitcase.visible = (hProp === 'suitcase');
-                            if (rig.props.money) rig.props.money.visible = (hProp === 'money');
-                            if (rig.props.gold_bag) rig.props.gold_bag.visible = (hProp === 'gold_bag');
-                        }
-
-                        // Animate 3D Tears
-                        if (rig.tearsGroup) {
-                            rig.tearsGroup.visible = (expr === 'crying');
-                            if (expr === 'crying') {
-                                rig.tearsGroup.position.y = -((t * 0.4) % 0.22);
-                            }
-                        }
-
-                        // STRICT 1-TO-1 LIP-SYNC:
-                        // ONLY the character currently emitting their Human TTS voice opens their 3D mouth!
-                        const mouthOpen = isThisCharacterSpeaking
-                            ? Math.min(1, activeVoice.aperture * 1.15)
-                            : (expr === 'crying' || expr === 'laughing' ? Math.abs(Math.sin(t * 18)) * 0.55 : 0);
-
-                        if (rig.jawPivot) {
-                            rig.jawPivot.rotation.x = mouthOpen * 0.58;
-                        }
-                        if (rig.mouthCavity) {
-                            rig.mouthCavity.scale.y = 0.22 + mouthOpen * 1.45;
-                        }
-                    });
-
-                    stage3D.renderer.render(stage3D.scene, stage3D.camera);
-                    compCtx.drawImage(stage3D.webglCanvas, 0, 0, width, height);
                     this.drawCinemaSubtitle(compCtx, currentAct.subtitle, width, height);
 
                     if (localT < 0.06) {
@@ -1407,6 +914,573 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                     }
                 }, 1000 / fps);
             });
+        },
+
+        // =========================================================================
+        // 5. 2D SHADED CANVAS RENDER ENGINE (WHEN "2D" BUTTON IS SELECTED)
+        // =========================================================================
+        roundBox2D(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        },
+
+        render2DFrame(ctx, w, h, script, currentAct, actIdx, t, localT, frame, activeVoice) {
+            const groundY = h * 0.83;
+            const setting = script.setting || 'room';
+
+            ctx.save();
+            const camZoom = (actIdx % 2 === 1) ? (1.03 + localT * 0.04) : (1.0 + Math.sin(t * 0.5) * 0.02);
+            ctx.translate(w * 0.5, h * 0.5);
+            ctx.scale(camZoom, camZoom);
+            ctx.translate(-w * 0.5, -h * 0.5);
+
+            // 2D Background Stage
+            if (setting === 'room') {
+                const wall = ctx.createLinearGradient(0, 0, 0, groundY);
+                wall.addColorStop(0, '#1e1b4b');
+                wall.addColorStop(1, '#312e81');
+                ctx.fillStyle = wall;
+                ctx.fillRect(0, 0, w, groundY);
+
+                // 2D Framed Window
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(w * 0.12, h * 0.16, w * 0.20, h * 0.28);
+                ctx.strokeStyle = '#f8fafc';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(w * 0.12, h * 0.16, w * 0.20, h * 0.28);
+
+                // 2D Sofa
+                ctx.fillStyle = '#475569';
+                this.roundBox2D(ctx, w * 0.36, groundY - 56, w * 0.28, 56, 10);
+                ctx.fill();
+
+                // 2D Wooden Door
+                ctx.fillStyle = '#78350f';
+                this.roundBox2D(ctx, w * 0.83, groundY - h * 0.46, w * 0.12, h * 0.46, 6);
+                ctx.fill();
+
+                // 2D Hardwood Floor
+                ctx.fillStyle = '#92400e';
+                ctx.fillRect(0, groundY, w, h - groundY);
+            } else if (setting === 'forest') {
+                const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+                sky.addColorStop(0, '#0284c7');
+                sky.addColorStop(1, '#bae6fd');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, w, groundY);
+                for (let i = 0; i < 8; i++) {
+                    const tx = (i + 0.5) * (w / 8);
+                    ctx.fillStyle = '#451a03';
+                    ctx.fillRect(tx - 7, groundY - 55, 14, 55);
+                    ctx.fillStyle = '#16a34a';
+                    ctx.beginPath();
+                    ctx.arc(tx, groundY - 82, 34, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.fillStyle = '#15803d';
+                ctx.fillRect(0, groundY, w, h - groundY);
+            } else {
+                const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+                sky.addColorStop(0, '#090d1e');
+                sky.addColorStop(1, '#1e3a8a');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, w, groundY);
+                const cols = 10;
+                const bw = w / cols;
+                for (let i = 0; i < cols; i++) {
+                    const bh = h * (0.24 + ((i * 31) % 24) / 100);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(i * bw + 3, groundY - bh, bw - 6, bh);
+                }
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(0, groundY, w, h - groundY);
+            }
+
+            // 2D Articulated Characters
+            const entityMap = {};
+            (script.entities || []).forEach(e => { entityMap[e.id] = e; });
+
+            (currentAct.actors || []).forEach((actorState, idx) => {
+                const meta = entityMap[actorState.id] || script.entities[idx] || { gender: 'male', primaryColor: '#3b82f6' };
+                const ease = localT * localT * (3 - 2 * localT);
+                const px = (actorState.startX + (actorState.endX - actorState.startX) * ease) * w;
+                const py = (actorState.startY + (actorState.endY - actorState.startY) * ease) * h;
+                const isSpeaking = (activeVoice.speakerId === actorState.id);
+                const mouthOpen = isSpeaking
+                    ? Math.min(1, activeVoice.aperture * 1.15)
+                    : (actorState.expression === 'crying' ? Math.abs(Math.sin(t * 18)) * 0.55 : 0);
+
+                this.drawSingle2DCharacter(ctx, {
+                    x: px,
+                    y: py,
+                    scale: meta.scale || 1.05,
+                    facing: actorState.facing || 1,
+                    pose: actorState.pose || 'idle',
+                    expr: actorState.expression || 'neutral',
+                    gender: meta.gender || 'male',
+                    shirtColor: meta.primaryColor || '#2563eb',
+                    pantsColor: meta.secondaryColor || '#1e293b',
+                    hairColor: meta.hairColor || '#1f2937',
+                    beard: Boolean(meta.beard),
+                    holding: actorState.holding || 'none',
+                    mouthOpen,
+                    isSpeaking,
+                    t,
+                    frame
+                });
+            });
+
+            ctx.restore();
+        },
+
+        drawSingle2DCharacter(ctx, opts) {
+            const { x, y, scale, facing, pose, expr, gender, shirtColor, pantsColor, hairColor, beard, holding, mouthOpen, isSpeaking, t, frame } = opts;
+            const isFemale = gender === 'female';
+            const isChild = gender === 'child';
+            const isMoving = pose === 'walk' || pose === 'run';
+            const legAngle = isMoving ? Math.sin(t * 11) * 0.5 : 0;
+            const bounceY = isMoving ? Math.abs(Math.sin(t * 11)) * 6 : (pose === 'celebrate' ? Math.abs(Math.sin(t * 10)) * 14 : 0);
+
+            // Ground Shadow & Active Speaker Glow Ring
+            ctx.save();
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.beginPath();
+            ctx.ellipse(x, y + 4, 28 * scale, 8 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (isSpeaking) {
+                ctx.strokeStyle = isFemale ? '#f43f5e' : (isChild ? '#fbbf24' : '#38bdf8');
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.ellipse(x, y + 4, (34 + mouthOpen * 8) * scale, 10 * scale, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(x, y - bounceY);
+            ctx.scale(scale * facing, scale);
+
+            if (isFemale) {
+                ctx.fillStyle = hairColor;
+                this.roundBox2D(ctx, -24, -160, 32, 72, 15);
+                ctx.fill();
+            }
+
+            // Legs
+            [-7, 7].forEach((hipX, idx) => {
+                ctx.save();
+                ctx.translate(hipX, -54);
+                ctx.rotate(idx === 0 ? legAngle : -legAngle);
+                ctx.fillStyle = isFemale ? '#fcd34d' : pantsColor;
+                this.roundBox2D(ctx, -6, 0, 12, 46, 6);
+                ctx.fill();
+                ctx.fillStyle = isFemale ? shirtColor : '#f8fafc';
+                this.roundBox2D(ctx, -6.5, 44, 19, 10, 5);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Torso
+            ctx.fillStyle = shirtColor;
+            if (isFemale) {
+                ctx.beginPath();
+                ctx.moveTo(-15, -115);
+                ctx.lineTo(15, -115);
+                ctx.lineTo(27, -40);
+                ctx.lineTo(-27, -40);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                this.roundBox2D(ctx, -19, -115, 38, 63, 13);
+                ctx.fill();
+            }
+
+            // Front Arm
+            ctx.save();
+            ctx.translate(11, -104);
+            const armRot = isSpeaking ? (-0.9 + Math.sin(t * 14) * 0.25) : (isMoving ? -Math.sin(t * 11) * 0.45 : -0.15);
+            ctx.rotate(armRot);
+            ctx.fillStyle = shirtColor;
+            this.roundBox2D(ctx, -5.5, 0, 11, 35, 5.5);
+            ctx.fill();
+            ctx.fillStyle = '#fcd34d';
+            ctx.beginPath();
+            ctx.arc(0, 39, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            if (holding === 'suitcase') {
+                ctx.fillStyle = '#78350f';
+                this.roundBox2D(ctx, -14, 43, 28, 20, 4);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Head
+            const headY = -142;
+            const headR = isChild ? 25 : 23;
+            ctx.fillStyle = '#fcd34d';
+            ctx.beginPath();
+            ctx.arc(0, headY, headR, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = hairColor;
+            ctx.beginPath();
+            ctx.arc(-1, headY - 4, headR + 0.8, Math.PI * 0.88, Math.PI * 2.12);
+            ctx.fill();
+
+            if (beard && !isFemale && !isChild) {
+                ctx.beginPath();
+                ctx.arc(3, headY + 8, 15, 0, Math.PI);
+                ctx.fill();
+            }
+
+            // Eyes
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(8.5, headY - 3, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(9.8, headY - 3, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (expr === 'crying') {
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(11, headY + 4 + ((t * 45) % 22), 2.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 2D Audio-Synced Mouth
+            if (mouthOpen > 0.08) {
+                const mh = mouthOpen * 9.5;
+                ctx.fillStyle = '#4c0519';
+                ctx.beginPath();
+                ctx.ellipse(8, headY + 9, 7, Math.max(2.5, mh), 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(3.5, headY + 9 - Math.max(2.5, mh) + 0.8, 9, 2.5);
+            } else {
+                ctx.strokeStyle = isFemale ? '#be123c' : '#0f172a';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                if (expr === 'happy') ctx.arc(7, headY + 6, 7.5, 0.1 * Math.PI, 0.9 * Math.PI);
+                else if (expr === 'sad' || expr === 'angry' || expr === 'crying') ctx.arc(7, headY + 14, 6.5, 1.1 * Math.PI, 1.9 * Math.PI);
+                else { ctx.moveTo(3, headY + 8); ctx.lineTo(13, headY + 8); }
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        },
+
+        // =========================================================================
+        // 6. 3D THREE.JS RENDER ENGINE (WHEN "3D" BUTTON IS SELECTED)
+        // =========================================================================
+        buildThreeJsStage(width, height, script) {
+            const THREE = window.THREE;
+            const webglCanvas = document.createElement('canvas');
+            webglCanvas.width = width;
+            webglCanvas.height = height;
+
+            const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, preserveDrawingBuffer: true });
+            renderer.setSize(width, height, false);
+            renderer.shadowMap.enabled = true;
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
+            camera.position.set(0, 2.5, 9.2);
+            camera.lookAt(0, 1.55, 0);
+
+            const setting = script.setting || 'room';
+            scene.add(new THREE.HemisphereLight(setting === 'room' ? 0xffe4e6 : 0xbae6fd, 0x1e293b, 0.9));
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+            keyLight.position.set(4.5, 8.5, 6.5);
+            scene.add(keyLight);
+
+            let doorPivot = null;
+            if (setting === 'room') {
+                scene.background = new THREE.Color(0x1e1b4b);
+                const floor = new THREE.Mesh(new THREE.BoxGeometry(24, 0.4, 14), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.45 }));
+                floor.position.set(0, -0.2, 0);
+                scene.add(floor);
+
+                const backWall = new THREE.Mesh(new THREE.BoxGeometry(24, 9, 0.4), new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.75 }));
+                backWall.position.set(0, 4.3, -3.5);
+                scene.add(backWall);
+
+                const winFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 0.25), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+                winFrame.position.set(-4.2, 3.2, -3.25);
+                scene.add(winFrame);
+
+                const winGlass = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.1, 0.3), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                winGlass.position.set(-4.2, 3.2, -3.22);
+                scene.add(winGlass);
+
+                const sofaMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
+                const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.75, 1.3), sofaMat);
+                sofaBase.position.set(-0.2, 0.38, -2.3);
+                scene.add(sofaBase);
+
+                const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.35), sofaMat);
+                sofaBack.position.set(-0.2, 1.1, -2.78);
+                scene.add(sofaBack);
+
+                const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.8, 0.3), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+                doorFrame.position.set(4.6, 1.9, -3.25);
+                scene.add(doorFrame);
+
+                doorPivot = new THREE.Group();
+                doorPivot.position.set(3.75, 0, -3.1);
+                const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.6, 0.14), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+                doorLeaf.position.set(0.85, 1.8, 0);
+                doorPivot.add(doorLeaf);
+                scene.add(doorPivot);
+            } else {
+                scene.background = new THREE.Color(0x090d1e);
+                const road = new THREE.Mesh(new THREE.BoxGeometry(36, 0.4, 18), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                road.position.set(0, -0.2, 0);
+                scene.add(road);
+                for (let i = -5; i <= 5; i++) {
+                    const bh = 3.5 + ((Math.abs(i) * 1.3) % 3.5);
+                    const bldg = new THREE.Mesh(new THREE.BoxGeometry(1.8, bh, 1.8), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+                    bldg.position.set(i * 2.3, bh / 2, -4.5);
+                    scene.add(bldg);
+                }
+            }
+
+            const modelMap = {};
+            (script.entities || []).forEach(ent => {
+                modelMap[ent.id] = this.create3DEntityRig(THREE, ent);
+                scene.add(modelMap[ent.id].root);
+            });
+
+            return { THREE, renderer, scene, camera, webglCanvas, modelMap, doorPivot };
+        },
+
+        create3DEntityRig(THREE, meta) {
+            const gender = meta.gender || 'male';
+            const isFemale = gender === 'female';
+            const isChild = gender === 'child';
+
+            const root = new THREE.Group();
+            const bodyPivot = new THREE.Group();
+            root.add(bodyPivot);
+
+            const ringGeo = new THREE.RingGeometry(0.55, 0.72, 32);
+            ringGeo.rotateX(-Math.PI / 2);
+            const speakerRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+                color: isFemale ? 0xf43f5e : (isChild ? 0xfbbf24 : 0x38bdf8),
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            }));
+            speakerRing.position.y = 0.02;
+            speakerRing.visible = false;
+            root.add(speakerRing);
+
+            const primaryMat = new THREE.MeshStandardMaterial({ color: meta.primaryColor || '#2563eb', roughness: 0.45 });
+            const secondaryMat = new THREE.MeshStandardMaterial({ color: meta.secondaryColor || '#1e293b', roughness: 0.55 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.4 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: meta.hairColor || '#1f2937', roughness: 0.6 });
+
+            const legMat = isFemale ? skinMat : secondaryMat;
+            const shoeMat = new THREE.MeshStandardMaterial({ color: isFemale ? (meta.primaryColor || '#e11d48') : 0xf8fafc });
+
+            const makeLeg = (xOffset) => {
+                const pivot = new THREE.Group();
+                pivot.position.set(xOffset, 0.96, 0);
+                const legMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.88, 16), legMat);
+                legMesh.position.y = -0.44;
+                pivot.add(legMesh);
+                const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.38), shoeMat);
+                shoe.position.set(0, -0.88, 0.06);
+                pivot.add(shoe);
+                return pivot;
+            };
+            const leftLegPivot = makeLeg(-0.19);
+            const rightLegPivot = makeLeg(0.19);
+            bodyPivot.add(leftLegPivot);
+            bodyPivot.add(rightLegPivot);
+
+            if (isFemale) {
+                const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.56, 20), primaryMat);
+                bodice.position.y = 1.68;
+                bodyPivot.add(bodice);
+                const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.52, 0.65, 24), primaryMat);
+                skirt.position.y = 1.12;
+                bodyPivot.add(skirt);
+            } else {
+                const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.29, 0.96, 20), primaryMat);
+                torso.position.y = 1.46;
+                bodyPivot.add(torso);
+            }
+
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.22, 16), skinMat);
+            neck.position.y = 2.02;
+            bodyPivot.add(neck);
+
+            const makeArm = (xOffset) => {
+                const pivot = new THREE.Group();
+                pivot.position.set(xOffset, 1.88, 0);
+                const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.72, 14), primaryMat);
+                sleeve.position.y = -0.36;
+                pivot.add(sleeve);
+                const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), skinMat);
+                hand.position.y = -0.76;
+                pivot.add(hand);
+                return pivot;
+            };
+            const leftArmPivot = makeArm(-0.42);
+            const rightArmPivot = makeArm(0.42);
+            bodyPivot.add(leftArmPivot);
+            bodyPivot.add(rightArmPivot);
+
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 2.42;
+            bodyPivot.add(headGroup);
+
+            const headRadius = isChild ? 0.38 : 0.35;
+            headGroup.add(new THREE.Mesh(new THREE.SphereGeometry(headRadius, 28, 28), skinMat));
+
+            const hairCap = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.04, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+            hairCap.position.y = 0.03;
+            headGroup.add(hairCap);
+
+            if (isFemale) {
+                const longHair = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.95, 20), hairMat);
+                longHair.position.set(0, -0.32, -0.14);
+                headGroup.add(longHair);
+            } else if (meta.beard && !isChild) {
+                headGroup.add(new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.01, 20, 20, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), hairMat));
+            }
+
+            [-0.12, 0.12].forEach(ex => {
+                const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+                eyeWhite.position.set(ex, 0.05, headRadius * 0.88);
+                headGroup.add(eyeWhite);
+                const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), new THREE.MeshBasicMaterial({ color: 0x090a0f }));
+                pupil.position.set(ex, 0.05, headRadius * 0.98);
+                headGroup.add(pupil);
+            });
+
+            const tearsGroup = new THREE.Group();
+            const tearMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+            const tearL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), tearMat);
+            tearL.position.set(-0.13, -0.06, headRadius * 0.95);
+            const tearR = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), tearMat);
+            tearR.position.set(0.13, -0.06, headRadius * 0.95);
+            tearsGroup.add(tearL, tearR);
+            tearsGroup.visible = false;
+            headGroup.add(tearsGroup);
+
+            const mouthCavity = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 16), new THREE.MeshBasicMaterial({ color: 0x4c0519 }));
+            mouthCavity.scale.set(1.25, 0.25, 0.65);
+            mouthCavity.position.set(0, -0.13, headRadius * 0.88);
+            headGroup.add(mouthCavity);
+
+            const teethMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            teethMesh.position.set(0, -0.10, headRadius * 0.92);
+            headGroup.add(teethMesh);
+
+            const jawPivot = new THREE.Group();
+            jawPivot.position.set(0, -0.11, headRadius * 0.65);
+            const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.058, 0.14), new THREE.MeshStandardMaterial({ color: isFemale ? 0xe11d48 : 0xd97706 }));
+            lowerLip.position.set(0, -0.03, 0.10);
+            jawPivot.add(lowerLip);
+            headGroup.add(jawPivot);
+
+            const baseScale = meta.scale || (isChild ? 0.74 : (isFemale ? 0.96 : 1.05));
+            root.scale.set(baseScale, baseScale, baseScale);
+
+            return { root, bodyPivot, speakerRing, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot, headGroup, jawPivot, mouthCavity, tearsGroup };
+        },
+
+        render3DFrame(stage3D, script, currentAct, actIdx, actCount, t, localT, activeVoice) {
+            const camAngle = Math.sin(t * 0.45) * 0.16;
+            const camZoomZ = (actIdx % 2 === 1) ? (8.3 - localT * 0.5) : 9.1;
+            stage3D.camera.position.set(Math.sin(camAngle) * 1.4, 2.55, camZoomZ);
+            stage3D.camera.lookAt(0, 1.5, 0);
+
+            if (stage3D.doorPivot) {
+                const shouldOpenDoor = (currentAct.sound === 'door_slam' || actIdx >= Math.floor(actCount * 0.6));
+                const targetDoorRot = shouldOpenDoor ? -1.25 : 0;
+                stage3D.doorPivot.rotation.y += (targetDoorRot - stage3D.doorPivot.rotation.y) * 0.12;
+            }
+
+            (currentAct.actors || []).forEach((actorState, idx) => {
+                const rig = stage3D.modelMap[actorState.id];
+                if (!rig) return;
+
+                const ease = localT * localT * (3 - 2 * localT);
+                const normX = actorState.startX + (actorState.endX - actorState.startX) * ease;
+                rig.root.position.set((normX - 0.5) * 8.8, 0, (idx - 1) * 0.35);
+                rig.root.rotation.y = (actorState.facing || 1) >= 0 ? Math.PI * 0.42 : -Math.PI * 0.42;
+
+                const isSpeaking = (activeVoice.speakerId === actorState.id);
+                const pose = actorState.pose || 'idle';
+                const expr = actorState.expression || 'neutral';
+                const isWalking = pose === 'walk' || pose === 'run';
+
+                if (rig.speakerRing) {
+                    rig.speakerRing.visible = isSpeaking;
+                    if (isSpeaking) {
+                        const ringPulse = 1.0 + activeVoice.aperture * 0.35;
+                        rig.speakerRing.scale.set(ringPulse, ringPulse, 1);
+                    }
+                }
+
+                if (rig.leftLegPivot && rig.rightLegPivot) {
+                    if (isWalking) {
+                        rig.leftLegPivot.rotation.x = Math.sin(t * 10) * 0.65;
+                        rig.rightLegPivot.rotation.x = -Math.sin(t * 10) * 0.65;
+                        rig.bodyPivot.position.y = Math.abs(Math.sin(t * 10)) * 0.08;
+                    } else {
+                        rig.leftLegPivot.rotation.x = 0;
+                        rig.rightLegPivot.rotation.x = 0;
+                        rig.bodyPivot.position.y = Math.sin(t * 3) * 0.015;
+                    }
+                }
+
+                if (rig.leftArmPivot && rig.rightArmPivot) {
+                    if (isSpeaking && !isWalking) {
+                        rig.rightArmPivot.rotation.x = -0.85 + Math.sin(t * 14) * 0.32;
+                        rig.leftArmPivot.rotation.x = -0.45 + Math.cos(t * 12) * 0.22;
+                    } else if (isWalking) {
+                        rig.rightArmPivot.rotation.x = Math.sin(t * 10) * 0.55;
+                        rig.leftArmPivot.rotation.x = -Math.sin(t * 10) * 0.55;
+                    } else {
+                        rig.rightArmPivot.rotation.x = 0;
+                        rig.leftArmPivot.rotation.x = 0;
+                    }
+                }
+
+                if (rig.headGroup) {
+                    rig.headGroup.rotation.x = isSpeaking ? Math.sin(t * 12) * 0.08 : 0;
+                    rig.headGroup.rotation.y = isSpeaking ? Math.sin(t * 6) * 0.06 : (activeVoice.speakerId ? 0.12 : 0);
+                }
+
+                if (rig.tearsGroup) {
+                    rig.tearsGroup.visible = (expr === 'crying');
+                    if (expr === 'crying') rig.tearsGroup.position.y = -((t * 0.4) % 0.22);
+                }
+
+                const mouthOpen = isSpeaking
+                    ? Math.min(1, activeVoice.aperture * 1.15)
+                    : (expr === 'crying' ? Math.abs(Math.sin(t * 18)) * 0.55 : 0);
+
+                if (rig.jawPivot) rig.jawPivot.rotation.x = mouthOpen * 0.58;
+                if (rig.mouthCavity) rig.mouthCavity.scale.y = 0.22 + mouthOpen * 1.45;
+            });
+
+            stage3D.renderer.render(stage3D.scene, stage3D.camera);
         },
 
         drawCinemaSubtitle(ctx, text, w, h) {
@@ -1433,8 +1507,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             const boxY = h - boxH - 14;
 
             ctx.fillStyle = 'rgba(6, 8, 16, 0.82)';
-            ctx.beginPath();
-            ctx.roundRect ? ctx.roundRect(w * 0.06, boxY, w * 0.88, boxH, 12) : ctx.fillRect(w * 0.06, boxY, w * 0.88, boxH);
+            this.roundBox2D(ctx, w * 0.06, boxY, w * 0.88, boxH, 12);
             ctx.fill();
 
             ctx.fillStyle = '#ffffff';
@@ -1445,8 +1518,8 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             ctx.restore();
         },
 
-        renderCompletedVideoPlayer(cardWrap, videoUrl, promptText, ext, durationSec) {
-            const fileName = `zoneweb-${durationSec}s-3d-voice-video.${ext}`;
+        renderCompletedVideoPlayer(cardWrap, videoUrl, promptText, ext, durationSec, dimMode) {
+            const fileName = `zoneweb-${durationSec}s-${dimMode}-video.${ext}`;
             window.__lastGeneratedVideoUrl = videoUrl;
             window.__lastGeneratedVideoPrompt = promptText;
 
@@ -1455,9 +1528,9 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             ${this.getCustomLogoSvg(18)}
-                            <span class="text-xs md:text-sm font-extrabold text-white">3D Human-Voice Video Ready</span>
+                            <span class="text-xs md:text-sm font-extrabold text-white">${dimMode.toUpperCase()} Human-Voice Video Ready</span>
                         </div>
-                        <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${durationSec}.0s • 3D LIP-SYNC</span>
+                        <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${durationSec}.0s • ${dimMode.toUpperCase()} • HUMAN TTS</span>
                     </div>
 
                     <p class="text-xs text-gray-300">Scene: <b class="text-white">${promptText.replace(/</g, '&lt;')}</b></p>
@@ -1468,7 +1541,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
 
                     <div class="flex flex-wrap gap-2 pt-1">
                         <a href="${videoUrl}" download="${fileName}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow transition">
-                            <i class="fa-solid fa-download"></i> Download ${durationSec}s 3D Video
+                            <i class="fa-solid fa-download"></i> Download ${durationSec}s ${dimMode.toUpperCase()} Video
                         </a>
                         <button onclick="window.ZenoVideo.embedVideoIntoCurrentWebsite()" class="px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow transition">
                             <i class="fa-solid fa-plus-circle"></i> Add Video to Website
@@ -1483,7 +1556,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             const videoSection = `
             <section class="max-w-4xl mx-auto my-8 px-4 relative z-20">
                 <div class="rounded-3xl overflow-hidden border border-white/15 bg-zinc-950 p-4 shadow-2xl text-center">
-                    <h3 class="text-lg font-extrabold text-white mb-3">${(window.__lastGeneratedVideoPrompt || 'Featured 3D AI Video').replace(/</g, '&lt;')}</h3>
+                    <h3 class="text-lg font-extrabold text-white mb-3">${(window.__lastGeneratedVideoPrompt || 'Featured AI Video').replace(/</g, '&lt;')}</h3>
                     <video src="${window.__lastGeneratedVideoUrl}" controls playsinline class="w-full rounded-2xl max-h-[480px] bg-black mx-auto"></video>
                 </div>
             </section>`;

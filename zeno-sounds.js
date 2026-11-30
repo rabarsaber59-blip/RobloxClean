@@ -1,12 +1,12 @@
 /**
- * ZENO-SOUNDS.JS - True Neural Human TTS Voice Engine (Male, Female, Child) & Foley Studio
- * 1. Eliminates robotic buzzer oscillators — uses real Neural Human Speech Audio:
- *    - Google Gemini Native Human Audio (Charon/Fenrir for Male, Aoede/Kore for Female, Leda for Child)
- *    - OpenAI Neural TTS (onyx, nova, shimmer) if OpenAI key is active
- *    - Multi-mirror Neural TTS (Brian, Amy, Ivy & Google Neural TTS)
- * 2. Decodes both compressed audio (MP3/WAV) and raw 24kHz 16-bit PCM directly into AudioBuffers
- *    and mixes them into the recorded 3D video MediaStream.
- * 3. Real-time AnalyserNode mouth-aperture metering drives exact 3D jaw & lip movement.
+ * ZENO-SOUNDS.JS - Character-Bound Neural Human TTS & Turn-Synced Lip-Sync Engine
+ * 1. Assigns genuine Human TTS voices directly to each character role:
+ *    - Male Character   -> Deep Natural Man Voice (Charon / Brian / Onyx)
+ *    - Female Character -> Expressive Natural Woman Voice (Aoede / Amy / Nova)
+ *    - Child Character  -> Authentic Young Child Voice (Leda / Ivy / Shimmer)
+ * 2. Sequential Turn-Based Dialogue Queue: Characters speak one after another (never overlapping).
+ * 3. Live Speaker Tracking (`getActiveSpeakerState()`): Reports which exact character ID is currently
+ *    speaking and their live voice waveform aperture (0..1) so ONLY that 3D character's mouth moves!
  */
 (function () {
     const ZenoSounds = {
@@ -45,7 +45,7 @@
             } else {
                 boot();
             }
-            console.log("Neural Human TTS Voice Engine Ready.");
+            console.log("Character-Bound Human TTS Engine Ready.");
         },
 
         injectSoundPreviewBar() {
@@ -59,9 +59,9 @@
                 bar.innerHTML = `
                     <div class="flex items-center justify-between">
                         <span class="text-[10px] font-extrabold text-emerald-300 uppercase tracking-wider">
-                            <i class="fa-solid fa-microphone-lines mr-1"></i>Neural Human Voices & Sound FX (Tap to Hear):
+                            <i class="fa-solid fa-microphone-lines mr-1"></i>Character Human Voices (Tap to Test):
                         </span>
-                        <span class="text-[9px] text-gray-400">3D Lip-Synced</span>
+                        <span class="text-[9px] text-gray-400">Synced to Speaker</span>
                     </div>
                     <div class="flex gap-1.5 overflow-x-auto pb-1">
                         ${this.soundLibrary.map(s => `
@@ -79,7 +79,6 @@
             setTimeout(tryAttach, 600);
         },
 
-        // Decodes raw 16-bit Linear PCM (returned by Gemini Native Audio) into an AudioBuffer
         decodeLinear16PcmToAudioBuffer(audioCtx, base64Data, mimeType = '') {
             const rateMatch = String(mimeType).match(/rate=(\d+)/i);
             const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
@@ -104,24 +103,18 @@
             return audioBuffer;
         },
 
-        // Fetches genuine human speech AudioBuffer from Gemini Native Audio -> OpenAI TTS -> StreamElements -> Google TTS
+        // Fetches pure Human TTS AudioBuffer for the exact character role ('male' | 'female' | 'child')
         async fetchHumanTtsBuffer(audioCtx, voiceType, text) {
-            const cleanText = String(text || '').trim().slice(0, 130);
+            const cleanText = String(text || '').replace(/["*#]/g, '').trim().slice(0, 120);
             if (!cleanText || !audioCtx) return null;
 
             const role = (voiceType === 'female' || voiceType === 'child') ? voiceType : 'male';
             const rawKey = (window.state?.apiKey || localStorage.getItem('zw_api_key') || '').replace(/[\s"'`]/g, '').trim();
 
-            // 1. GOOGLE GEMINI NATIVE HUMAN AUDIO (Uses user's Gemini API Key — Studio-Grade Natural Human Voice)
+            // 1. GOOGLE GEMINI DEDICATED TTS MODELS (Speaks ONLY cleanText with natural human voice!)
             if (rawKey.startsWith('AIza')) {
                 const geminiVoice = this.geminiVoices[role] || 'Charon';
-                const styleCue = role === 'child'
-                    ? 'Speak in a natural, emotional young child voice:'
-                    : role === 'female'
-                        ? 'Speak in a natural, expressive adult woman voice:'
-                        : 'Speak in a natural, expressive adult man voice:';
-
-                for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+                for (const model of ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts']) {
                     try {
                         const controller = new AbortController();
                         const timer = setTimeout(() => controller.abort(), 6500);
@@ -130,7 +123,7 @@
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                                contents: [{ parts: [{ text: `${styleCue} "${cleanText}"` }] }],
+                                contents: [{ parts: [{ text: cleanText }] }],
                                 generationConfig: {
                                     responseModalities: ['AUDIO'],
                                     speechConfig: {
@@ -166,7 +159,7 @@
                 }
             }
 
-            // 2. OPENAI NEURAL TTS (If user connected an OpenAI key)
+            // 2. OPENAI NEURAL TTS (If user connected OpenAI key)
             if (rawKey.startsWith('sk-') && !rawKey.startsWith('sk-ant-') && !rawKey.startsWith('sk-or-')) {
                 try {
                     const oaVoice = role === 'female' ? 'nova' : (role === 'child' ? 'shimmer' : 'onyx');
@@ -176,11 +169,7 @@
                             'Authorization': `Bearer ${rawKey}`,
                             'Content-Type': 'application/json'
                         },
-                        body: JSON.stringify({
-                            model: 'tts-1',
-                            voice: oaVoice,
-                            input: cleanText
-                        })
+                        body: JSON.stringify({ model: 'tts-1', voice: oaVoice, input: cleanText })
                     });
                     if (res.ok) {
                         const arr = await res.arrayBuffer();
@@ -189,7 +178,7 @@
                 } catch (e) {}
             }
 
-            // 3. STREAMELEMENTS NEURAL HUMAN TTS (Free, No Key Required)
+            // 3. STREAMELEMENTS NEURAL HUMAN TTS (Free, Natural Human Voices: Brian, Amy, Ivy)
             const seVoices = this.streamElementsVoices[role] || this.streamElementsVoices.male;
             for (const voiceName of seVoices) {
                 try {
@@ -208,11 +197,13 @@
                 } catch (e) {}
             }
 
-            // 4. GOOGLE TRANSLATE HUMAN TTS MIRROR (With role pitch rate)
+            // 4. GOOGLE NEURAL TTS MIRROR (Supports English, Arabic & International text)
             try {
+                const isArabicScript = /[\u0600-\u06FF]/.test(cleanText);
+                const tl = isArabicScript ? 'ar' : 'en';
                 const controller = new AbortController();
                 const timer = setTimeout(() => controller.abort(), 4000);
-                const gUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en&q=${encodeURIComponent(cleanText)}`;
+                const gUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=${tl}&q=${encodeURIComponent(cleanText)}`;
                 const res = await fetch(gUrl, { signal: controller.signal });
                 clearTimeout(timer);
                 if (res.ok) {
@@ -268,7 +259,7 @@
                 const ctx = new AudioCtx();
                 if (ctx.state === 'suspended') await ctx.resume();
                 const master = ctx.createGain();
-                master.gain.value = 0.5;
+                master.gain.value = 0.55;
                 master.connect(ctx.destination);
 
                 const session = this.createSoundSession(ctx, master, 'dramatic', false, {});
@@ -284,13 +275,13 @@
                     const buf = await this.fetchHumanTtsBuffer(ctx, role, sampleLine);
                     if (buf) {
                         session.setVoiceBuffers({ preview: buf });
-                        session.speakHumanLine(role, sampleLine, 2.5, 'preview');
+                        session.speakForCharacter('preview_actor', role, sampleLine, 'preview');
                     } else if ('speechSynthesis' in window) {
                         const u = new SpeechSynthesisUtterance(sampleLine);
                         u.pitch = role === 'child' ? 1.55 : (role === 'female' ? 1.2 : 0.85);
                         window.speechSynthesis.speak(u);
                     }
-                    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 4000);
+                    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 4200);
                 } else {
                     session.trigger(soundId);
                     setTimeout(() => { try { ctx.close(); } catch (e) {} }, 2200);
@@ -306,7 +297,7 @@
 
                 const dest = ctx.createMediaStreamDestination();
                 const master = ctx.createGain();
-                master.gain.value = 0.42;
+                master.gain.value = 0.48;
                 master.connect(dest);
                 master.connect(ctx.destination);
 
@@ -329,6 +320,12 @@
             let bgOsc2 = null;
             let voiceBuffers = preloadedBuffers || {};
 
+            // Tracks WHICH exact character ID is currently speaking so ONLY their mouth moves!
+            let activeSpeakerId = null;
+            let activeSpeechEndTime = 0;
+            let currentSourceNode = null;
+            let queueAbortToken = 0;
+
             if (withBackgroundScore) {
                 bgOsc1 = ctx.createOscillator();
                 bgOsc2 = ctx.createOscillator();
@@ -338,7 +335,7 @@
                 bgOsc2.type = 'sine';
                 bgOsc1.frequency.value = mood === 'action' ? 98.00 : (mood === 'sad' || mood === 'dramatic' ? 130.81 : 146.83);
                 bgOsc2.frequency.value = mood === 'action' ? 146.83 : (mood === 'sad' || mood === 'dramatic' ? 155.56 : 220.00);
-                bgGain.gain.value = 0.035;
+                bgGain.gain.value = 0.03;
 
                 bgOsc1.connect(bgGain);
                 bgOsc2.connect(bgGain);
@@ -347,8 +344,7 @@
                 bgOsc2.start();
             }
 
-            // Warm, Non-Robotic Soft Breath & Vowel Murmur Fallback (never uses harsh sawtooth!)
-            const playSoftHumanFallback = (voiceType = 'male', durationSec = 1.5) => {
+            const playSoftHumanFallback = (voiceType = 'male', durationSec = 1.4) => {
                 const now = ctx.currentTime;
                 const baseFreq = voiceType === 'female' ? 210 : (voiceType === 'child' ? 305 : 118);
                 const count = Math.max(3, Math.floor(durationSec / 0.22));
@@ -520,35 +516,100 @@
                 }
             };
 
+            // Plays a single character's human voice line and resolves ONLY when that character finishes speaking
+            const speakForCharacter = (actorId, voiceType, lineText, bufferKey) => {
+                return new Promise((resolve) => {
+                    try {
+                        if (currentSourceNode) {
+                            try { currentSourceNode.stop(); } catch (e) {}
+                            currentSourceNode = null;
+                        }
+                    } catch (e) {}
+
+                    activeSpeakerId = actorId;
+
+                    if (bufferKey && voiceBuffers[bufferKey]) {
+                        try {
+                            const buf = voiceBuffers[bufferKey];
+                            const rate = buf.__playbackRate || 1.0;
+                            const durSec = buf.duration / rate;
+                            activeSpeechEndTime = ctx.currentTime + durSec;
+
+                            const src = ctx.createBufferSource();
+                            src.buffer = buf;
+                            src.playbackRate.value = rate;
+                            src.connect(voiceAnalyser);
+                            currentSourceNode = src;
+
+                            src.onended = () => {
+                                if (activeSpeakerId === actorId) {
+                                    activeSpeakerId = null;
+                                }
+                                currentSourceNode = null;
+                                resolve();
+                            };
+
+                            src.start(ctx.currentTime);
+                            // Safety timeout in case onended is delayed
+                            setTimeout(() => {
+                                if (activeSpeakerId === actorId) activeSpeakerId = null;
+                                resolve();
+                            }, Math.ceil(durSec * 1000) + 120);
+                            return;
+                        } catch (e) {}
+                    }
+
+                    // Fallback duration if network TTS wasn't available
+                    const fallbackDur = Math.min(2.0, Math.max(1.1, (lineText || '').length * 0.045));
+                    activeSpeechEndTime = ctx.currentTime + fallbackDur;
+                    playSoftHumanFallback(voiceType, fallbackDur);
+                    setTimeout(() => {
+                        if (activeSpeakerId === actorId) activeSpeakerId = null;
+                        resolve();
+                    }, Math.ceil(fallbackDur * 1000) + 80);
+                });
+            };
+
             return {
                 streamTrack: null,
                 setVoiceBuffers(bufMap) {
                     voiceBuffers = bufMap || {};
                 },
-                speakHumanLine(voiceType, lineText, durationSec = 1.6, bufferKey = null) {
-                    if (bufferKey && voiceBuffers[bufferKey]) {
-                        try {
-                            const buf = voiceBuffers[bufferKey];
-                            const src = ctx.createBufferSource();
-                            src.buffer = buf;
-                            if (buf.__playbackRate) {
-                                src.playbackRate.value = buf.__playbackRate;
-                            }
-                            src.connect(voiceAnalyser);
-                            src.start(ctx.currentTime);
-                            return;
-                        } catch (e) {}
+                speakForCharacter,
+                // Plays all speaking characters in an Act ONE BY ONE so voices never overlap & lip-sync locks onto each speaker!
+                async playActDialogueSequence(actIdx, speakers) {
+                    const myToken = ++queueAbortToken;
+                    for (let i = 0; i < speakers.length; i++) {
+                        if (myToken !== queueAbortToken) break;
+                        const sp = speakers[i];
+                        await speakForCharacter(
+                            sp.id,
+                            sp.voiceType || 'male',
+                            sp.spokenLine,
+                            `${actIdx}_${sp.id}`
+                        );
+                        if (myToken !== queueAbortToken) break;
+                        // Brief 140ms natural pause before the next character replies
+                        await new Promise(r => setTimeout(r, 140));
                     }
-                    playSoftHumanFallback(voiceType, durationSec);
                 },
-                trigger(soundName) {
+                trigger(soundName, actorIdForFoley = null) {
                     try {
+                        if (soundName === 'child_cry' && actorIdForFoley) {
+                            activeSpeakerId = actorIdForFoley;
+                            activeSpeechEndTime = ctx.currentTime + 1.8;
+                            setTimeout(() => {
+                                if (activeSpeakerId === actorIdForFoley) activeSpeakerId = null;
+                            }, 1850);
+                        }
                         if (typeof foley[soundName] === 'function') {
                             foley[soundName]();
                         }
                     } catch (e) {}
                 },
-                getLiveVoiceAperture() {
+                // Returns the exact speaker ID currently talking + their live mouth aperture (0.0 -> 1.0)
+                getActiveSpeakerState() {
+                    let aperture = 0;
                     try {
                         voiceAnalyser.getByteTimeDomainData(timeDomainData);
                         let sumSq = 0;
@@ -557,13 +618,20 @@
                             sumSq += v * v;
                         }
                         const rms = Math.sqrt(sumSq / timeDomainData.length);
-                        return Math.min(1, rms * 7.2);
-                    } catch (e) {
-                        return 0;
-                    }
+                        aperture = Math.min(1, rms * 7.5);
+                    } catch (e) {}
+
+                    const stillSpeaking = activeSpeakerId && (ctx.currentTime <= activeSpeechEndTime + 0.05);
+                    return {
+                        speakerId: stillSpeaking ? activeSpeakerId : null,
+                        aperture: stillSpeaking ? Math.max(aperture, 0.22) : 0
+                    };
                 },
                 stopAll() {
+                    queueAbortToken++;
+                    activeSpeakerId = null;
                     try {
+                        if (currentSourceNode) currentSourceNode.stop();
                         if (bgOsc1) bgOsc1.stop();
                         if (bgOsc2) bgOsc2.stop();
                         ctx.close();

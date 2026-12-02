@@ -1,11 +1,8 @@
 /**
- * ZENO-VIDEO.JS - Dual 2D & 3D Cinema Video Engine with Character-Bound Human TTS Voices
- * 1. Adds 2 Dimension Mode Buttons inside Video Studio:
- *    - "2D" Button -> Generates the video using the high-detail 2D Shaded Canvas Animation Engine
- *    - "3D" Button -> Generates the video using the Three.js WebGL 3D Model Cinema Engine
- * 2. Removes the bottom sound-preview bar from the Video Studio panel.
- * 3. Binds real Neural Human TTS voices directly to each character so their exact dialogue plays
- *    from their mouths with real-time 1-to-1 lip-sync.
+ * ZENO-VIDEO.JS - Full Dual 2D & 3D Cinema Video Engine with Character-Bound Human TTS Voices
+ * - Provides dedicated 2D and 3D buttons to render videos in 2D animation or 3D WebGL
+ * - Removes the bottom sound-preview bar from the Video Studio panel
+ * - Embeds human voices into the recorded video stream without robotic replay distortion
  */
 (function () {
     const ZenoVideo = {
@@ -151,9 +148,6 @@
             this.emojiObserver.observe(document.body, { childList: true, subtree: true });
         },
 
-        // =========================================================================
-        // 1. TOP "GENERATE VIDEO" BUTTON & 2D / 3D VIDEO STUDIO PANEL
-        // =========================================================================
         injectTopGenerateVideoButton() {
             const topPreviewBtn = document.getElementById('topPreviewBtn');
             if (!topPreviewBtn || !topPreviewBtn.parentElement || document.getElementById('topGenerateVideoBtn')) return;
@@ -193,7 +187,6 @@
                     </button>
                 </div>
 
-                <!-- Per-Character Voice Assignment Bar -->
                 <div class="grid grid-cols-3 gap-1.5 bg-black/40 p-2 rounded-xl border border-white/10">
                     <div>
                         <label class="text-[9px] font-bold text-blue-300 block mb-0.5">Character 1 Voice:</label>
@@ -224,23 +217,19 @@
                     </div>
                 </div>
 
-                <!-- 2D & 3D Buttons + Duration (10s / 20s / 30s) + Aspect Ratio + Create Button -->
                 <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <!-- 2D & 3D Dimension Buttons -->
                         <div class="flex items-center bg-black/65 p-0.5 rounded-lg border border-indigo-400/40">
                             <button type="button" id="zwDim2D" onclick="window.ZenoVideo.setDimensionMode('2d')" class="px-2.5 py-1 rounded-md text-gray-300 hover:text-white text-[11px] font-extrabold transition">2D</button>
                             <button type="button" id="zwDim3D" onclick="window.ZenoVideo.setDimensionMode('3d')" class="px-2.5 py-1 rounded-md bg-indigo-600 text-white text-[11px] font-extrabold shadow transition">3D</button>
                         </div>
 
-                        <!-- Duration Buttons: 10s, 20s, 30s -->
                         <div class="flex items-center bg-black/60 p-0.5 rounded-lg border border-emerald-500/35">
                             <button type="button" id="zwDur10" onclick="window.ZenoVideo.setDuration(10)" class="px-2 py-1 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold transition">10s</button>
                             <button type="button" id="zwDur20" onclick="window.ZenoVideo.setDuration(20)" class="px-2 py-1 rounded-md text-gray-300 hover:text-white text-[10px] font-bold transition">20s</button>
                             <button type="button" id="zwDur30" onclick="window.ZenoVideo.setDuration(30)" class="px-2 py-1 rounded-md text-gray-300 hover:text-white text-[10px] font-bold transition">30s</button>
                         </div>
 
-                        <!-- Aspect Ratio -->
                         <div class="flex items-center bg-black/50 p-0.5 rounded-lg border border-white/15">
                             <button type="button" id="zwRatio169" onclick="window.ZenoVideo.setAspectRatio('16:9')" class="px-2 py-1 rounded-md bg-fuchsia-600 text-white text-[10px] font-extrabold">16:9</button>
                             <button type="button" id="zwRatio916" onclick="window.ZenoVideo.setAspectRatio('9:16')" class="px-2 py-1 rounded-md text-gray-300 text-[10px] font-bold">9:16</button>
@@ -354,9 +343,6 @@
             };
         },
 
-        // =========================================================================
-        // 2. MAIN VIDEO PIPELINE (SUPPORTS BOTH 2D & 3D MODES WITH REAL HUMAN TTS)
-        // =========================================================================
         async createAnimatedVideo(userPrompt) {
             if (this.isGeneratingVideo) return;
 
@@ -490,9 +476,6 @@
             }
         },
 
-        // =========================================================================
-        // 3. AI STORY DIRECTOR & EXACT DIALOGUE PARSER
-        // =========================================================================
         detectCharacterRolesFromPrompt(promptText) {
             const p = (promptText || '').toLowerCase();
             const hasMale = /\b(man|men|husband|father|dad|brother|boyfriend|king|prince|policeman|he|him|his)\b|پیاو|باوک|کوڕ|مێرد|پاشا|رجل|أب|زوج/i.test(p);
@@ -675,13 +658,11 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             return this.enforceAccurateVoiceTypes(this.buildSmartFallbackScript(userPrompt, actCount), userPrompt);
         },
 
-        // Extracts exact "ask ... say ..." dialogue even if offline!
         buildSmartFallbackScript(promptText, actCount) {
             const roles = this.detectCharacterRolesFromPrompt(promptText);
             const p = (promptText || '').trim();
             const lower = p.toLowerCase();
 
-            // Check if prompt has explicit conversation ("asking ... says ...")
             const askMatch = p.match(/(?:asking|asks|ask)\s+(?:a\s+|the\s+)?(?:woman|man|girl|boy|her|him)?\s*(?:for|about)?\s*([^,.]+?)(?:\s+and|\s+then|$)/i);
             const sayMatch = p.match(/(?:says|say|saying|answers|replies)\s+(?:that\s+)?(.+)$/i);
 
@@ -788,9 +769,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             return { setting: 'golden_city', mood: 'happy', entities, acts };
         },
 
-        // =========================================================================
-        // 4. UNIFIED RENDERER: ROUTES TO 2D CANVAS ENGINE OR 3D THREE.JS ENGINE
-        // =========================================================================
         async renderAndRecordVideo(compositeCanvas, script, durationSec, dimMode, onTtsProgress, onFrameProgress) {
             const isVertical = this.aspectRatio === '9:16';
             const width = isVertical ? 480 : 854;
@@ -870,7 +848,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                     const localT = localFrame / framesPerAct;
                     const currentAct = script.acts[actIdx] || script.acts[0];
 
-                    // Play Sequential Human Voices for Characters in Current Scene
                     if (soundSession) {
                         if (localFrame === 3) {
                             const speakers = (currentAct.actors || []).filter(a => a.speaking && a.spokenLine && a.spokenLine.trim().length > 0);
@@ -892,11 +869,9 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                         : { speakerId: null, aperture: 0 };
 
                     if (stage3D) {
-                        // === 3D RENDER PATH ===
                         this.render3DFrame(stage3D, script, currentAct, actIdx, actCount, t, localT, activeVoice);
                         compCtx.drawImage(stage3D.webglCanvas, 0, 0, width, height);
                     } else {
-                        // === 2D RENDER PATH ===
                         this.render2DFrame(compCtx, width, height, script, currentAct, actIdx, t, localT, frame, activeVoice);
                     }
 
@@ -916,9 +891,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             });
         },
 
-        // =========================================================================
-        // 5. 2D SHADED CANVAS RENDER ENGINE (WHEN "2D" BUTTON IS SELECTED)
-        // =========================================================================
         roundBox2D(ctx, x, y, w, h, r) {
             ctx.beginPath();
             ctx.moveTo(x + r, y);
@@ -943,7 +915,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             ctx.scale(camZoom, camZoom);
             ctx.translate(-w * 0.5, -h * 0.5);
 
-            // 2D Background Stage
             if (setting === 'room') {
                 const wall = ctx.createLinearGradient(0, 0, 0, groundY);
                 wall.addColorStop(0, '#1e1b4b');
@@ -951,24 +922,20 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ctx.fillStyle = wall;
                 ctx.fillRect(0, 0, w, groundY);
 
-                // 2D Framed Window
                 ctx.fillStyle = '#38bdf8';
                 ctx.fillRect(w * 0.12, h * 0.16, w * 0.20, h * 0.28);
                 ctx.strokeStyle = '#f8fafc';
                 ctx.lineWidth = 4;
                 ctx.strokeRect(w * 0.12, h * 0.16, w * 0.20, h * 0.28);
 
-                // 2D Sofa
                 ctx.fillStyle = '#475569';
                 this.roundBox2D(ctx, w * 0.36, groundY - 56, w * 0.28, 56, 10);
                 ctx.fill();
 
-                // 2D Wooden Door
                 ctx.fillStyle = '#78350f';
                 this.roundBox2D(ctx, w * 0.83, groundY - h * 0.46, w * 0.12, h * 0.46, 6);
                 ctx.fill();
 
-                // 2D Hardwood Floor
                 ctx.fillStyle = '#92400e';
                 ctx.fillRect(0, groundY, w, h - groundY);
             } else if (setting === 'forest') {
@@ -1005,7 +972,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ctx.fillRect(0, groundY, w, h - groundY);
             }
 
-            // 2D Articulated Characters
             const entityMap = {};
             (script.entities || []).forEach(e => { entityMap[e.id] = e; });
 
@@ -1043,14 +1009,13 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
         },
 
         drawSingle2DCharacter(ctx, opts) {
-            const { x, y, scale, facing, pose, expr, gender, shirtColor, pantsColor, hairColor, beard, holding, mouthOpen, isSpeaking, t, frame } = opts;
+            const { x, y, scale, facing, pose, expr, gender, shirtColor, pantsColor, hairColor, beard, holding, mouthOpen, isSpeaking, t } = opts;
             const isFemale = gender === 'female';
             const isChild = gender === 'child';
             const isMoving = pose === 'walk' || pose === 'run';
             const legAngle = isMoving ? Math.sin(t * 11) * 0.5 : 0;
             const bounceY = isMoving ? Math.abs(Math.sin(t * 11)) * 6 : (pose === 'celebrate' ? Math.abs(Math.sin(t * 10)) * 14 : 0);
 
-            // Ground Shadow & Active Speaker Glow Ring
             ctx.save();
             ctx.fillStyle = 'rgba(0,0,0,0.45)';
             ctx.beginPath();
@@ -1075,7 +1040,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ctx.fill();
             }
 
-            // Legs
             [-7, 7].forEach((hipX, idx) => {
                 ctx.save();
                 ctx.translate(hipX, -54);
@@ -1089,7 +1053,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ctx.restore();
             });
 
-            // Torso
             ctx.fillStyle = shirtColor;
             if (isFemale) {
                 ctx.beginPath();
@@ -1104,7 +1067,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ctx.fill();
             }
 
-            // Front Arm
             ctx.save();
             ctx.translate(11, -104);
             const armRot = isSpeaking ? (-0.9 + Math.sin(t * 14) * 0.25) : (isMoving ? -Math.sin(t * 11) * 0.45 : -0.15);
@@ -1123,7 +1085,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             }
             ctx.restore();
 
-            // Head
             const headY = -142;
             const headR = isChild ? 25 : 23;
             ctx.fillStyle = '#fcd34d';
@@ -1142,7 +1103,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ctx.fill();
             }
 
-            // Eyes
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             ctx.arc(8.5, headY - 3, 5, 0, Math.PI * 2);
@@ -1159,7 +1119,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                 ctx.fill();
             }
 
-            // 2D Audio-Synced Mouth
             if (mouthOpen > 0.08) {
                 const mh = mouthOpen * 9.5;
                 ctx.fillStyle = '#4c0519';
@@ -1181,9 +1140,6 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
             ctx.restore();
         },
 
-        // =========================================================================
-        // 6. 3D THREE.JS RENDER ENGINE (WHEN "3D" BUTTON IS SELECTED)
-        // =========================================================================
         buildThreeJsStage(width, height, script) {
             const THREE = window.THREE;
             const webglCanvas = document.createElement('canvas');
@@ -1536,7 +1492,7 @@ USER PROMPT (${durationSec}s, ${actCount} Acts): "${userPrompt}"`;
                     <p class="text-xs text-gray-300">Scene: <b class="text-white">${promptText.replace(/</g, '&lt;')}</b></p>
 
                     <div class="rounded-2xl overflow-hidden border border-white/15 bg-black shadow-xl flex justify-center">
-                        <video src="${videoUrl}" controls autoplay loop playsinline class="w-full max-h-96 object-contain bg-black"></video>
+                        <video src="${videoUrl}" controls autoplay playsinline preload="auto" class="w-full max-h-96 object-contain bg-black"></video>
                     </div>
 
                     <div class="flex flex-wrap gap-2 pt-1">
